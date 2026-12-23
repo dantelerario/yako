@@ -16,7 +16,7 @@ export class Post {
         gl_FragColor = vec4(e * .125 + (a + c + g + i) * .03125 + (b + d + f + h) * .0625 + (j + k + l + m) * .125, 1.); }`, { tD: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
     this.up = M(`varying vec2 vUv; uniform sampler2D tD; uniform vec2 px; uniform float k; vec3 S(float x, float y){ return texture2D(tD, vUv + vec2(x, y) * px).rgb; }
       void main(){ vec3 c = S(0.,0.) * 4. + (S(-1.,0.) + S(1.,0.) + S(0.,1.) + S(0.,-1.)) * 2. + S(-1.,-1.) + S(1.,-1.) + S(-1.,1.) + S(1.,1.); gl_FragColor = vec4(c / 16. * k, 1.); }`, { tD: { value: null }, px: { value: new THREE.Vector2() }, k: { value: 1 } }, { blending: THREE.AdditiveBlending, transparent: true });
-    this.fin = M(`varying vec2 vUv; uniform sampler2D tD, tB, uNoise; uniform float uTime, uLens, uCA, uFade, uBoost, uAspect, uGrain, uBloom;
+    this.fin = M(`varying vec2 vUv; uniform sampler2D tD, tB, uNoise; uniform float uTime, uLens, uCA, uFade, uBoost, uAspect, uGrain, uBloom, uTilt;
       float h1(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
       vec3 h3(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
       vec3 drops(vec2 uv, float sz, float sp){ // xy = spostamento, z = maschera
@@ -27,11 +27,12 @@ export class Post {
         uv += off; float r2 = dot(c, c); vec2 ca = c * r2 * uCA; 
         vec3 col = vec3(texture2D(tD, uv + ca).r, texture2D(tD, uv).g, texture2D(tD, uv - ca).b);
         if (uBoost > .01) { vec3 s = vec3(0.); for (int i = 1; i <= 5; i++) s += texture2D(tD, uv - c * r2 * float(i) * .045 * uBoost).rgb; col = mix(col, s / 5., min(1., r2 * 3.2) * uBoost); }
+        if (uTilt > .01) { float t = smoothstep(.16, .5, abs(uv.y - .47)) * uTilt; if (t > .01) { vec3 s = col; float w = 1.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854 + .3, r = t * (i < 4 ? .0035 : .0065); s += texture2D(tD, uv + vec2(cos(a), sin(a) * uAspect) * r).rgb; w += 1.; } col = s / w; } }
         vec3 bl = texture2D(tB, uv).rgb; col += bl * uBloom; col *= 1. + mk * .06;
         col *= 1. - r2 * .85; col = tone(col);
         float l = dot(col, vec3(.2126,.7152,.0722)); col = mix(vec3(l), col, 1.20); col = mix(col, col * vec3(.90,.99,1.10) + vec3(.0,.004,.011), smoothstep(.45,.0,l));
         col = pow(max(col, 0.), vec3(1. / 2.2)); col += (h1(dot(gl_FragCoord.xy, vec2(.7548,.5698)) + fract(uTime) * 91.) - .5) * uGrain; gl_FragColor = vec4(col * uFade, 1.); }`,
-      { tD: { value: null }, tB: { value: null }, uNoise: { value: null }, uTime: { value: 0 }, uLens: { value: 0.45 }, uCA: { value: 0.010 }, uFade: { value: 1 }, uBoost: { value: 0 }, uAspect: { value: 1.6 }, uGrain: { value: 0.03 }, uBloom: { value: 0.30 } });
+      { tD: { value: null }, tB: { value: null }, uNoise: { value: null }, uTime: { value: 0 }, uLens: { value: 0.45 }, uCA: { value: 0.010 }, uFade: { value: 1 }, uBoost: { value: 0 }, uAspect: { value: 1.6 }, uGrain: { value: 0.03 }, uBloom: { value: 0.30 }, uTilt: { value: 0 } });
   }
   resize(w, h) {
     this.w = w; this.h = h; this.main?.dispose(); (this.m || []).forEach(t => t.dispose());

@@ -27,7 +27,7 @@ export function hex(h) {
   return c.map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
 }
 
-export const MAP = 1100;              // lato in metri coperto dalla mappa della luce neon
+export const MAP = 1500;              // lato in metri coperto dalla mappa della luce neon
 export const SIGNAL_CYCLE = 24;       // secondi di un ciclo semaforico
 
 // Stato del semaforo per l'asse dato: 0 verde, 1 giallo, 2 rosso. Stessa formula nello shader degli arredi.
@@ -66,12 +66,32 @@ export const DISTRICTS = {
     jp: '宮前', name: 'Miyamae', sub: 'attorno al santuario',
     pal: [0xffb84a, 0xff4a2f, 0xffe0a0, 0x58ffc4, 0xff7a9c], lamp: 0xffca8a,
     h: [9, 22], tower: 0.04, towerH: [45, 70], signs: 0.6, fac: [1, 3, 2], lit: 0.4, haze: 0x41230f
+  },
+  edo: {
+    jp: '江戸通り', name: 'Edo-dōri', sub: 'case di legno e carta di riso',
+    pal: [0xffc46a, 0xff5a2a, 0xffe6b8, 0x2fd0b0, 0xff3b4a], lamp: 0xffb868,
+    h: [5.6, 8.4], tower: 0, towerH: [30, 40], signs: 0.38, fac: [7], lit: 0.62, haze: 0x3a2412, gable: 1
+  },
+  yuen: {
+    jp: '遊園地', name: 'Yūen', sub: 'il luna park sotto la pioggia',
+    pal: [0xff4fa0, 0xffe24a, 0x3affe0, 0x7a5cff, 0xff6a3a], lamp: 0xffd0f0,
+    h: [9, 24], tower: 0.05, towerH: [50, 80], signs: 1.0, fac: [4, 3, 4], lit: 0.5, haze: 0x3c1846
+  },
+  kojo: {
+    jp: '工場地帯', name: 'Kōjō', sub: 'le fabbriche che non spengono mai',
+    pal: [0xff8a1f, 0xa8ff3a, 0xff4a1a, 0xffd23a, 0x2fe0ff], lamp: 0xff9a3c,
+    h: [12, 28], tower: 0.10, towerH: [40, 62], signs: 0.28, fac: [6, 6, 2], lit: 0.22, haze: 0x3a2408, chimneys: 1
+  },
+  danchi: {
+    jp: '大団地', name: 'Danchi', sub: 'i casermoni senza fine',
+    pal: [0x7affd0, 0xffe0a0, 0x5ab0ff, 0xff6a7a, 0xd0ff70], lamp: 0xc8ffe8,
+    h: [38, 62], tower: 0.15, towerH: [70, 96], signs: 0.22, fac: [1, 1, 2], lit: 0.46, haze: 0x12302c
   }
 };
 
 // Preimpostazioni grafiche
 export const QUALITY = {
-  low:    { label: 'Bassa',  scale: 0.75, msaa: 0, reflect: 0.3, rain: 3500,  splash: 350,  cars: 40, people: 70,  bloom: 5, taps: 3, interior: 0, atlas: 0.5 },
-  medium: { label: 'Media',  scale: 1.0,  msaa: 2, reflect: 0.45, rain: 8000,  splash: 900,  cars: 58, people: 140, bloom: 6, taps: 5, interior: 1, atlas: 1 },
-  high:   { label: 'Alta',   scale: 1.5,  msaa: 4, reflect: 0.6, rain: 13000, splash: 1500, cars: 72, people: 200, bloom: 6, taps: 7, interior: 1, atlas: 1 }
+  low:    { far: 170, mir: 60, label: 'Bassa',  scale: 0.75, msaa: 0, reflect: 0.3, rain: 3500,  splash: 350,  cars: 40, people: 70,  bloom: 5, taps: 3, interior: 0, atlas: 0.5 },
+  medium: { far: 250, mir: 90, label: 'Media',  scale: 1.0,  msaa: 2, reflect: 0.45, rain: 8000,  splash: 900,  cars: 58, people: 140, bloom: 6, taps: 5, interior: 1, atlas: 1 },
+  high:   { far: 300, mir: 120, label: 'Alta',   scale: 1.5,  msaa: 4, reflect: 0.6, rain: 13000, splash: 1500, cars: 72, people: 200, bloom: 6, taps: 7, interior: 1, atlas: 1 }
 };

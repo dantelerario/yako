@@ -4,19 +4,19 @@
 import { rng, DISTRICTS, clamp } from './config.js';
 
 const R = rng(80861);
-export const N = 9;                      // strade per asse
-const AVENUES = [2, 4, 6];
+export const N = 13;                     // strade per asse
+const AVENUES = [2, 4, 6, 8, 10], WIDE = [3, 9]; // gli isolati 3 e 9 sono larghi: lì stanno i parchi, il porto e la fabbrica
 
 function makeRoads() {
   const roads = [];
   let p = 0;
   for (let i = 0; i < N; i++) {
     const avenue = AVENUES.includes(i);
-    const median = i === 4;
+    const median = i === 6;
     const hw = median ? 10.2 : avenue ? 8.6 : 5.6;
     p += hw;
     roads.push({ i, c: p, hw, avenue, median, lanes: avenue ? 2 : 1, sw: avenue ? 4.6 : 3.3 });
-    p += hw + (i < N - 1 ? R.range(66, 98) : 0);
+    p += hw + (i < N - 1 ? (WIDE.includes(i) ? 122 : R.range(66, 90)) : 0);
   }
   for (const r of roads) r.c -= p / 2;
   return roads;
@@ -40,9 +40,9 @@ export const extent = [0, 1].map(a => ({
 export const bounds = { x0: extent[1].lo, x1: extent[1].hi, z0: extent[0].lo, z1: extent[0].hi };
 
 const districtSeeds = [
-  ['denki', 3.4, 2.6], ['denki', 4.8, 1.6], ['yokocho', 1.2, 5.6], ['yokocho', 2.6, 6.9],
-  ['kasumi', 6.4, 5.4], ['kasumi', 5.2, 6.6], ['yoiyami', 1.2, 1.4], ['yoiyami', 1.4, 3.2],
-  ['minato', 7.4, 1.2], ['minato', 7.6, 3.2], ['miya', 4.0, 4.7]
+  ['yoiyami', 1.2, 1.2], ['yoiyami', 2.6, 0.8], ['denki', 5.2, 1.6], ['denki', 6.6, 3.2], ['denki', 5.0, 3.6], ['minato', 9.0, 1.0], ['minato', 10.2, 3.6],
+  ['miya', 3.2, 3.4], ['miya', 1.4, 3.8], ['edo', 0.9, 6.2], ['edo', 2.8, 6.8], ['kasumi', 7.2, 6.0], ['kasumi', 9.2, 6.4], ['kasumi', 5.2, 5.8],
+  ['danchi', 11.4, 6.0], ['danchi', 11.2, 7.6], ['yuen', 1.6, 9.6], ['yuen', 3.6, 9.6], ['yokocho', 6.4, 9.2], ['yokocho', 6.2, 11.0], ['kojo', 9.4, 9.6], ['kojo', 11.0, 10.4]
 ];
 export function districtKey(bi, bj) {
   let best = 1e9, k = 'denki';
@@ -59,8 +59,9 @@ export const colliders = [];     // rettangoli {x0,x1,z0,z1}
 export const posts = [];         // cerchi {x,z,r}
 export const alleys = [];
 
-export const PLAZA = { i: 4, j: 3 };
-export const SHRINE = { i: 3, j: 4 };
+export const SPECIAL = { '5,5': 'plaza', '3,3': 'shrine', '9,3': 'docks', '3,9': 'luna', '9,9': 'factory' };
+// vicoli obbligati: servono da scorciatoia ai circuiti (0 = lungo X, 1 = lungo Z)
+const ALLEYS = { '7,2': 1, '10,6': 1, '3,6': 1, '7,9': 0, '4,8': 1 };
 
 function addBuilding(b) {
   b.id = buildings.length;
@@ -96,8 +97,8 @@ function fillRect(rect, sides, D, block) {
     }
     return out;
   };
-  const [lo, hi] = D === DISTRICTS.kasumi ? [20, 34] : D === DISTRICTS.minato ? [15, 30] : [8, 17];
-  const depthMax = D === DISTRICTS.kasumi ? 30 : 18;
+  const [lo, hi] = D === DISTRICTS.kasumi ? [20, 34] : D === DISTRICTS.minato || D === DISTRICTS.kojo ? [15, 30] : D === DISTRICTS.danchi ? [30, 48] : [8, 17];
+  const depthMax = D === DISTRICTS.kasumi ? 30 : D === DISTRICTS.edo ? 13 : 18;
   if (H <= depthMax * 1.7 || W <= depthMax * 1.7) {
     // fila unica passante
     if (W >= H) for (const [a, b] of split(W, lo, hi)) {
@@ -141,21 +142,21 @@ for (let i = 0; i < N - 1; i++) for (let j = 0; j < N - 1; j++) {
   const outer = { x0: rx0.c + rx0.hw, x1: rx1.c - rx1.hw, z0: rz0.c + rz0.hw, z1: rz1.c - rz1.hw };
   const inner = { x0: outer.x0 + rx0.sw, x1: outer.x1 - rx1.sw, z0: outer.z0 + rz0.sw, z1: outer.z1 - rz1.sw };
   const key = districtKey(i, j), D = DISTRICTS[key];
-  const kind = i === PLAZA.i && j === PLAZA.j ? 'plaza' : i === SHRINE.i && j === SHRINE.j ? 'shrine' : 'city';
+  const kind = SPECIAL[i + ',' + j] || 'city', forced = ALLEYS[i + ',' + j];
   const block = { i, j, outer, inner, key, D, kind, sw: { w: rx0.sw, e: rx1.sw, n: rz0.sw, s: rz1.sw } };
   blocks.push(block);
   if (kind !== 'city') continue;
   const all = { n: 1, s: 1, e: 1, w: 1 };
-  const alleyP = { yokocho: 1, denki: 0.55, yoiyami: 0.6, miya: 0.5, minato: 0.35, kasumi: 0 }[key];
-  if (R.chance(alleyP)) {
-    const alongX = R.chance(0.5), aw = R.range(5.4, 6.6);
+  const alleyP = { yokocho: 1, denki: 0.55, yoiyami: 0.6, miya: 0.5, minato: 0.35, kasumi: 0, edo: 0.6, yuen: 0.4, kojo: 0.3, danchi: 0.2 }[key];
+  if (forced !== undefined || R.chance(alleyP)) {
+    const alongX = forced !== undefined ? forced === 0 : R.chance(0.5), aw = forced !== undefined ? 6.8 : R.range(5.4, 6.6);
     const a = { ...inner }, b = { ...inner };
     if (alongX) {
-      const m = (inner.z0 + inner.z1) / 2 + R.range(-8, 8);
+      const m = (inner.z0 + inner.z1) / 2 + R.range(-6, 6);
       a.z1 = m - aw / 2; b.z0 = m + aw / 2;
       block.alley = { axis: 0, x0: outer.x0, x1: outer.x1, z0: a.z1, z1: b.z0, c: m, w: aw, block };
     } else {
-      const m = (inner.x0 + inner.x1) / 2 + R.range(-8, 8);
+      const m = (inner.x0 + inner.x1) / 2 + R.range(-6, 6);
       a.x1 = m - aw / 2; b.x0 = m + aw / 2;
       block.alley = { axis: 1, x0: a.x1, x1: b.x0, z0: outer.z0, z1: outer.z1, c: m, w: aw, block };
     }
@@ -179,7 +180,7 @@ export const RIM_SW = 3.3;
   ];
   for (const [ax, lo, hi, side] of strips) {
     const from = ax === 'x' ? b.x0 - s - dep : b.z0 - s, to = ax === 'x' ? b.x1 + s + dep : b.z1 + s;
-    const pieces = 8, L = (to - from) / pieces;
+    const pieces = 12, L = (to - from) / pieces;
     for (let k = 0; k < pieces; k++) {
       const a = from + k * L, e = a + L;
       const cx = ax === 'x' ? (a + e) / 2 : (lo + hi) / 2, cz = ax === 'x' ? (lo + hi) / 2 : (a + e) / 2;
@@ -200,8 +201,8 @@ export const RIM_SW = 3.3;
 export const skyline = [];
 {
   const S = rng(555);
-  for (let k = 0; k < 260; k++) {
-    const a = S() * Math.PI * 2, r = S.range(1.12, 1.95);
+  for (let k = 0; k < 300; k++) {
+    const a = S() * Math.PI * 2, r = S.range(1.10, 1.6);
     const half = (bounds.x1 - bounds.x0) / 2, m = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     const x = Math.cos(a) / m * half * r, z = Math.sin(a) / m * half * r;
     if (Math.abs(x) < half + 62 && Math.abs(z) < half + 62) continue;
@@ -217,12 +218,12 @@ for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
 }
 export const node = (i, j) => (i < 0 || j < 0 || i >= N || j >= N ? null : nodes[i * N + j]);
 
-// Piloni della monorotaia nello spartitraffico della strada axis 1 indice 4
-export const RAIL = { road: roads[1][4], y: 9.4 };
+// Piloni della monorotaia nello spartitraffico della strada axis 1 indice 6
+export const RAIL = { road: roads[1][6], y: 9.4 };
 {
   const r = RAIL.road;
   for (let z = bounds.z0 + 9; z < bounds.z1; z += 21) {
-    if (nodes.some(n => n.i === 4 && Math.abs(n.z - z) < n.hz + 3.5)) continue;
+    if (nodes.some(n => n.i === 6 && Math.abs(n.z - z) < n.hz + 3.5)) continue;
     posts.push({ x: r.c, z, r: 0.95, pillar: true });
   }
 }
@@ -341,5 +342,8 @@ export function curbSpot(rand, minD, maxD, fx, fz) {
     const d = Math.hypot(x - fx, z - fz);
     if (d >= minD && d <= maxD) return { x, z, axis, key: districtAt(axis === 0 ? s : off + side * 6, axis === 0 ? off + side * 6 : s) };
   }
-  return { x: roads[1][3].c + 4, z: 0, axis: 1, key: 'denki' };
+  return { x: roads[1][5].c + 4, z: roads[0][5].c - 40, axis: 1, key: 'denki' };
 }
+
+export const alleyAt = (i, j) => blocks[i * (N - 1) + j].alley;
+export const special = kind => blocks.find(b => b.kind === kind);

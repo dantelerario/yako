@@ -11,6 +11,9 @@ const pickType = () => { let r = R() * tot; for (let i = 0; i < TYPES.length; i+
 const laneCoord = (axis, dir, road, lane) => { const o = laneOffset(road, lane); return road.c + (axis === 1 ? dir : -dir) * o; };
 const yawOf = (axis, dir) => axis === 1 ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
 const HEAD = [[0, 1], [0, -1], [1, 1], [1, -1]];
+let shut = null; // incroci chiusi dalla gara in corso
+export function closeRoads(track) { if (!track) { shut = null; return; } shut = new Set(); const M = track.main; for (const n of nodes) { const p = M.locate(n.x, n.z); if (Math.abs(p.d) < M.w[p.i] + Math.max(n.hx, n.hz) + 3 && Math.hypot(M.x[p.i] - n.x, M.z[p.i] - n.z) < 26) shut.add(n.id); } for (const m of track.movers) if (m.t === 'cross') for (const n of nodes) if (Math.hypot(n.x - m.x, n.z - m.z) < 100 && (Math.abs(n.x - m.x) < 3 || Math.abs(n.z - m.z) < 3)) shut.add(n.id); }
+const isShut = n => shut && n && shut.has(n.id);
 
 export class Agent { // un veicolo che segue il grafo stradale; usato anche dal pilota automatico
   constructor() { this.x = this.z = 0; this.yaw = 0; this.v = 0; this.stuck = 0; this.free = 0; this.vx = this.vz = this.w = 0; this.brake = 0; this.blink = 0; this.honk = 0; this.cruise = 11; this.hold = 0; this.busy = null; this.L = 4.6; this.W = 1.8; }
@@ -20,7 +23,7 @@ export class Agent { // un veicolo che segue il grafo stradale; usato anche dal 
     const cross = roads[1 - this.axis]; let best = null; for (const r of cross) { const d = (r.c - this.s) * this.dir; if (d > r.hw - 2 && (!best || d < best.d)) best = { d, r }; } if (!best) return null;
     return { n: this.axis === 0 ? node(best.r.i, this.road.i) : node(this.road.i, best.r.i), stop: best.d - best.r.hw - 6.6 - this.L / 2, enter: best.d - best.r.hw, cross: best.r };
   }
-  options(n) { const o = []; for (const [ax, dir] of HEAD) { const m = ax === 0 ? node(n.i + dir, n.j) : node(n.i, n.j + dir); if (!m || (ax === this.axis && dir === -this.dir)) continue; const d = wrapAngle(yawOf(ax, dir) - yawOf(this.axis, this.dir)); o.push({ ax, dir, turn: Math.abs(d) < 0.1 ? 0 : d > 0 ? 1 : -1 }); } return o; }
+  options(n) { const o = []; for (const [ax, dir] of HEAD) { const m = ax === 0 ? node(n.i + dir, n.j) : node(n.i, n.j + dir); if (!m || isShut(m) || (ax === this.axis && dir === -this.dir)) continue; const d = wrapAngle(yawOf(ax, dir) - yawOf(this.axis, this.dir)); o.push({ ax, dir, turn: Math.abs(d) < 0.1 ? 0 : d > 0 ? 1 : -1 }); } return o; }
   begin(n, o) { // imbocca l'incrocio con una curva di Bézier
     const road = roads[o.ax][o.ax === 0 ? n.j : n.i], lane = o.turn === 0 ? Math.min(this.lane, road.lanes - 1) : o.turn > 0 ? road.lanes - 1 : 0, q = laneCoord(o.ax, o.dir, road, lane), cr = roads[1 - o.ax][o.ax === 0 ? n.i : n.j], out = cr.c + o.dir * (cr.hw + 1);
     const b = o.ax === 0 ? { x: out, z: q } : { x: q, z: out }, a = { x: this.x, z: this.z };
@@ -38,7 +41,7 @@ export class Agent { // un veicolo che segue il grafo stradale; usato anche dal 
     if (this.mode === 'lane') {
       const A = this.ahead();
       if (A && A.n) {
-        if (!this.next || this.next.n !== A.n) { const op = this.options(A.n); this.next = { n: A.n, o: choose(op, A.n, this) }; }
+        if (!this.next || this.next.n !== A.n) { const op = this.options(A.n); if (!op.length) { this.ok = false; return { room: 0, stopAt: 0 }; } this.next = { n: A.n, o: choose(op, A.n, this) }; }
         const o = this.next.o; if (A.enter < 38 && o.turn) { this.blink = o.turn; }
         const st = signalState(this.axis, A.n.phase, time);
         if (A.stop > -2.5 && (st === 2 || (st === 1 && A.stop > this.v * this.v / 11))) stopAt = Math.max(0, A.stop);
@@ -62,7 +65,7 @@ export class Traffic {
     for (let k = 0; k < 24; k++) {
       const axis = R.chance(0.5) ? 0 : 1, road = R.pick(roads[axis]); if (!road.avenue && R.chance(0.25)) continue; const off = Math.abs(road.c - (axis === 0 ? pz : px)); if (off > this.radius) continue;
       const lo = axis === 0 ? bounds.x0 : bounds.z0, hi = axis === 0 ? bounds.x1 : bounds.z1, along = Math.sqrt(this.radius ** 2 - off ** 2), P = axis === 0 ? px : pz; const s = clamp(P + R.range(-along, along), lo + 14, hi - 14), x = axis === 0 ? s : road.c, z = axis === 0 ? road.c : s, d = Math.hypot(x - px, z - pz);
-      if (!near && d < this.radius * 0.72) continue; if (near && d < 26) continue; const cr = roads[1 - axis].some(r => Math.abs(r.c - s) < r.hw + 9); if (cr) continue;
+      if (!near && d < this.radius * 0.72) continue; if (near && d < 26) continue; const cr = roads[1 - axis].some(r => Math.abs(r.c - s) < r.hw + 9); if (cr) continue; if (shut) { const cs = roads[1 - axis]; let i = 0; while (i < N - 1 && cs[i + 1].c < s) i++; const A = axis === 0 ? node(i, road.i) : node(road.i, i), B = axis === 0 ? node(i + 1, road.i) : node(road.i, i + 1); if (isShut(A) || isShut(B)) continue; }
       const dir = R.chance(0.5) ? 1 : -1; c.onLane(axis, road, dir, R.int(0, road.lanes - 1), s); if (this.cars.some(o => o !== c && o.road && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 11)) continue;
       c.cruise = (road.avenue ? 13.5 : 10) * R.range(0.82, 1.16); c.v = c.cruise * 0.8; c.stuck = c.free = c.blink = 0; c.ok = true; c.y = 0; return true;
     } c.ok = false; c.x = 9999; c.z = 9999; return false;
@@ -95,11 +98,11 @@ export class Traffic {
   // contatto tra rettangoli, risolto con l'asse di separazione minimo
   touch(c, p, dx, dz, D, ps, pc) {
     if (D > c.L / 2 + 5) { c.near = 0; return; }
-    const cs = Math.sin(c.yaw), cc = Math.cos(c.yaw), ax = [[ps, pc], [pc, -ps], [cs, cc], [cc, -cs]], P = [2.22, 0.94], C = [c.L / 2, c.W / 2]; let best = 1e9, nx = 0, nz = 0, sep = -1e9;
+    const cs = Math.sin(c.yaw), cc = Math.cos(c.yaw), ax = [[ps, pc], [pc, -ps], [cs, cc], [cc, -cs]], P = [p.S.hl, p.S.hw], C = [c.L / 2, c.W / 2]; let best = 1e9, nx = 0, nz = 0, sep = -1e9;
     for (const [x, z] of ax) { const d = dx * x + dz * z, ra = P[0] * Math.abs(ps * x + pc * z) + P[1] * Math.abs(pc * x - ps * z), rb = C[0] * Math.abs(cs * x + cc * z) + C[1] * Math.abs(cc * x - cs * z), o = ra + rb - Math.abs(d); sep = Math.max(sep, -o); if (o < best) { best = o; const g = d > 0 ? -1 : 1; nx = x * g; nz = z * g; } }
     if (best <= 0) { const rel = Math.hypot(p.vel.x - cs * c.v, p.vel.z - cc * c.v); if (sep < 0.75 && rel > 14 && !c.near && Math.abs(p.speed) > 14) { c.near = 1; this.onNear(sep, rel); } return; }
     c.near = 2; p.pos.x += nx * best * 0.6; p.pos.z += nz * best * 0.6; c.x -= nx * best * 0.4; c.z -= nz * best * 0.4;
-    const vx = c.free > 0 ? c.vx : cs * c.v, vz = c.free > 0 ? c.vz : cc * c.v, rn = (p.vel.x - vx) * nx + (p.vel.z - vz) * nz; if (rn >= 0) return; const mass = c.L > 6 ? 0.75 : 0.52, J = -rn * 1.22;
+    const vx = c.free > 0 ? c.vx : cs * c.v, vz = c.free > 0 ? c.vz : cc * c.v, rn = (p.vel.x - vx) * nx + (p.vel.z - vz) * nz; if (rn >= 0) return; const cm = c.L > 6 ? 3 : 1.05, mass = cm / (cm + p.S.m), J = -rn * 1.22;
     p.vel.x += nx * J * mass; p.vel.z += nz * J * mass; c.free = 1.7; c.vx = vx - nx * J * (1 - mass); c.vz = vz - nz * J * (1 - mass); c.w = clamp((nx * cc - nz * cs) * J * 0.12 * (R() < 0.5 ? 1 : 0.6), -2.4, 2.4); const arm = (c.x - p.pos.x) * ps + (c.z - p.pos.z) * pc; p.yawV += clamp((nx * pc - nz * ps) * Math.sign(arm) * J * 0.05, -0.9, 0.9);
     if (-rn > 1.4) { p.hit = Math.min(1, -rn / 14); p.heaveV += 0.12; this.onCrash(-rn, c); }
   }
@@ -110,7 +113,7 @@ export class Traffic {
       if ((x - ex) * fx + (z - ez) * fz < -9) continue;
       const T = TYPES[c.type], m = this.meshes[c.type], i = cnt[c.type]++, y = c.free > 0 ? (onRoad(x, z) ? 0 : 0.15) : 0; this.e.set(c.brake * 0.012, yaw, 0); this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e), this.one); m.setMatrixAt(i, this.m); const g = m.geometry.attributes; g.iPaint.setXYZW(i, c.paint[0], c.paint[1], c.paint[2], c.seed); g.iState.setXYZW(i, c.brake, c.haz ? (Math.floor(performance.now() / 350) % 2 ? 1 : -1) : c.blink, 1, 0); L.set(n++, x, y, z, yaw, T.L / 2, T.W / 2, c.brake, 1, T.yh, T.yt, null, 0); }
     this.meshes.forEach((m, i) => { m.count = cnt[i]; if (cnt[i]) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iPaint.needsUpdate = m.geometry.attributes.iState.needsUpdate = true; } });
-    if (player) L.set(n++, player.pos.x, player.y, player.pos.z, player.yaw, 2.24, 0.95, player.brake, lampsOn ? 1 : 0, 0.45, 0.66, neon, neonI); L.commit(n);
+    L.commit(n); void player; void neon; void neonI; void lampsOn;
   }
 }
 export { yawOf, laneCoord };

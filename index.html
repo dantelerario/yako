@@ -2,11 +2,12 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<title>Yakō, corriere notturno</title>
-<meta name="description" content="Guida di notte in una città giapponese al neon dove non smette mai di piovere. Gioco 3D gratuito, gira nel browser.">
+<title>Yakō, corse notturne</title>
+<meta name="claude:search" content="Videogioco di corse arcade 3D nel browser, in stile anni 90 con vista dall’alto, ambientato in una città giapponese cyberpunk al neon sempre sotto la pioggia. Nove piste cittadine con salti, scorciatoie e ostacoli, dodici mezzi, campionato, inseguimento a eliminazione, cronometro, schermo diviso e multiplayer online con codice stanza. Si può anche girare liberamente e fare consegne. Racing game, top-down racer, open world.">
+<meta name="description" content="Corse arcade viste dall’alto in una città giapponese al neon, sotto una pioggia perpetua. Nove piste, dodici mezzi, multiplayer online e a schermo diviso. Gioco 3D gratuito, gira nel browser.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="夜行 Yakō, corriere notturno">
-<meta property="og:description" content="Guida di notte in una città giapponese al neon dove non smette mai di piovere. Gioca subito nel browser.">
+<meta property="og:title" content="夜行 Yakō, corse notturne">
+<meta property="og:description" content="Corse arcade in una città giapponese al neon dove non smette mai di piovere. Nove piste, dodici mezzi, online con gli amici. Gioca subito nel browser.">
 <meta property="og:url" content="https://dantelerario.github.io/yako/">
 <meta property="og:image" content="https://dantelerario.github.io/yako/cover.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -23,10 +24,14 @@
 html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--paper);font:500 16px/1.5 var(--ui);overscroll-behavior:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 h1,h2,h3,p{margin:0}[hidden]{display:none!important}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--vfd);outline-offset:3px}
-.go{background:var(--red);color:#1a0307;font-weight:900;font-size:18px;padding:12px 26px;border-radius:4px}.go:hover{background:#ff6473}
-.alt{border:2px solid var(--paper);font-weight:900;font-size:17px;padding:10px 22px;border-radius:4px}.alt:hover{background:var(--paper);color:var(--night)}
+button,input,select{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer;min-height:44px;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--vfd);outline-offset:3px}button:disabled{opacity:.45;cursor:default}
+.go{background:var(--red);color:#1a0307;font-weight:900;font-size:18px;padding:12px 26px;border-radius:4px}.go:hover:enabled{background:#ff6473}
+.alt{border:2px solid var(--paper);font-weight:900;font-size:17px;padding:10px 22px;border-radius:4px}.alt:hover:enabled{background:var(--paper);color:var(--night)}
+.txt{font-weight:900;text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px;padding:0 4px}.txt:hover{color:var(--vfd)}
+.acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+kbd{font:500 14px var(--ui);color:var(--paper);border:1px solid rgba(246,236,217,.45);border-radius:4px;padding:1px 7px;margin-right:3px;white-space:nowrap}
+#fade{position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;transition:opacity 1.2s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -35,34 +40,117 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div id="fade"></div>
 
 <style>
-#title{position:fixed;inset:0;display:flex;align-items:center;gap:clamp(20px,5vw,72px);padding:clamp(16px,4vh,44px) clamp(18px,6vw,96px);background:linear-gradient(90deg,rgba(6,7,12,.88),rgba(6,7,12,.55) 46%,rgba(6,7,12,0) 78%);transition:opacity .7s}
-#title.off{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
-.kanban{flex:none;height:min(74vh,600px);aspect-ratio:.47;display:grid;grid-template-rows:1fr 1fr auto;justify-items:center;align-items:center;padding:3.4% 0 2%;border-radius:10px;background:#0d080c;border:5px solid #ff4256;box-shadow:inset 0 0 0 3px #2a0b12,inset 0 0 46px rgba(255,50,80,.32),0 0 60px rgba(255,50,80,.45);font-family:var(--jp);line-height:1;color:#fff1f0;font-size:min(27vh,216px);text-shadow:0 0 6px #ff6a7a,0 0 22px #ff2440,0 0 58px #ff1238;container-type:size}
+.scr{position:fixed;inset:0;overflow:auto;overscroll-behavior:contain;transition:opacity .35s}.scr[hidden]{display:none}
+#home{display:flex;align-items:center;gap:clamp(20px,5vw,72px);padding:clamp(16px,4vh,44px) clamp(18px,6vw,96px);background:linear-gradient(90deg,rgba(6,7,12,.9),rgba(6,7,12,.6) 46%,rgba(6,7,12,0) 80%)}
+.kanban{flex:none;height:min(74vh,600px);aspect-ratio:.47;display:grid;grid-template-rows:1fr 1fr auto;justify-items:center;align-items:center;padding:3.4% 0 2%;border-radius:10px;background:#0d080c;border:5px solid #ff4256;box-shadow:inset 0 0 0 3px #2a0b12,inset 0 0 46px rgba(255,50,80,.32),0 0 60px rgba(255,50,80,.45);font-family:var(--jp);line-height:1;color:#fff1f0;text-shadow:0 0 6px #ff6a7a,0 0 22px #ff2440,0 0 58px #ff1238;container-type:size}
 .kanban span{font-size:min(74cqw,43cqh);line-height:1}.kanban b{font:900 min(13cqw,5.2cqh)/1.1 var(--ui);color:var(--vfd);text-shadow:0 0 14px rgba(110,245,220,.8);padding-bottom:3cqh}
 .kanban span:nth-child(2){animation:flick 7s infinite steps(1)}@keyframes flick{0%,61%,64%,66%,100%{opacity:1}62%,65%{opacity:.35}63%{opacity:.8}}
-.lead{max-width:430px;display:grid;gap:18px;justify-items:start}
-.lead h1{font:400 clamp(44px,7vw,76px)/1 var(--jp)}.lead>p{font-size:18px;max-width:34ch}
-.acts{display:flex;flex-wrap:wrap;gap:12px}
-#load{width:min(340px,100%);display:grid;gap:8px}#load i{display:block;height:8px;background:rgba(246,236,217,.18)}#load i b{display:block;height:100%;width:0;background:var(--red);transition:width .25s}
-#load p,.keys{font-size:15px;color:var(--dim)}.keys kbd,.sheet kbd{font:500 14px var(--ui);color:var(--paper);border:1px solid rgba(246,236,217,.45);border-radius:4px;padding:1px 7px;margin-right:3px;white-space:nowrap}
-.keys{line-height:2}
-@media(max-width:760px){#title{align-items:flex-end;flex-direction:row;background:linear-gradient(0deg,rgba(6,7,12,.94),rgba(6,7,12,.55) 60%,rgba(6,7,12,.1))}.kanban{height:min(44vh,330px);align-self:flex-end}.lead{gap:12px}.lead h1{font-size:40px}.lead>p{font-size:16px}}
-@media(max-width:520px){#title{flex-direction:column;align-items:flex-start;justify-content:flex-end}.kanban{align-self:flex-start;height:min(38vh,300px)}}
-@media(max-height:480px){.kanban{height:82vh}.keys{display:none}.lead>p{font-size:15px}.lead h1{font-size:34px}.lead{gap:10px}}
+.lead{max-width:440px;display:grid;gap:16px;justify-items:start;width:100%}.lead h1{font:400 clamp(44px,7vw,76px)/1 var(--jp)}.lead>p{font-size:18px;max-width:36ch}
+#load{width:min(340px,100%);display:grid;gap:8px}#load i{display:block;height:8px;background:rgba(246,236,217,.18)}#load i b{display:block;height:100%;width:0;background:var(--red);transition:width .25s}#load p{font-size:15px;color:var(--dim)}
+#modes{display:grid;gap:8px;width:min(400px,100%)}#modes button{display:flex;align-items:baseline;justify-content:space-between;gap:14px;text-align:left;font-weight:900;font-size:21px;line-height:1.2;padding:12px 18px;border-radius:4px;background:rgba(8,9,15,.78);border:2px solid rgba(246,236,217,.32)}#modes button small{font-weight:500;font-size:14px;color:var(--dim);text-align:right}#modes button:hover{border-color:var(--paper);background:#14161f}#modes button:first-child{background:var(--red);border-color:var(--red);color:#1a0307}#modes button:first-child small{color:#45060f}#modes button:first-child:hover{background:#ff6473}
+@media(max-width:760px){#home{align-items:flex-end;background:linear-gradient(0deg,rgba(6,7,12,.95),rgba(6,7,12,.6) 62%,rgba(6,7,12,.1))}.kanban{height:min(46vh,330px);align-self:flex-end}.lead h1{font-size:40px}.lead>p{font-size:16px}.lead{gap:12px}#modes button small{display:none}}
+@media(max-width:520px){#home{flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:14px}.kanban{align-self:flex-start;height:min(26vh,220px)}#modes button{font-size:18px;padding:9px 14px}}
+@media(max-height:560px){.kanban{height:84vh}.lead h1,.lead>p{display:none}.lead{gap:8px}#modes{gap:6px}#modes button{font-size:17px;padding:7px 14px}#modes button small{display:none}}
 </style>
-<section id="title">
-  <div class="kanban" aria-hidden="true"><span>夜</span><span>行</span><b>配達中</b></div>
+<section class="scr" id="home">
+  <div class="kanban" aria-hidden="true"><span>夜</span><span>行</span><b>雨天決行</b></div>
   <div class="lead">
     <h1>Yakō</h1>
-    <p>Corriere notturno in una città dove non ha mai smesso di piovere.</p>
+    <p>Corse notturne in una città dove non ha mai smesso di piovere.</p>
     <div id="load"><i><b id="bar"></b></i><p id="step">Accendo le insegne…</p></div>
-    <div class="acts" id="acts" hidden><button class="go" id="bGo">Accendi il motore</button><button class="alt" id="bFree">Giro libero</button></div>
-    <p class="keys" id="keys"><kbd>W A S D</kbd> o frecce per guidare, <kbd>Spazio</kbd> freno a mano, <kbd>Shift</kbd> turbo<br><kbd>C</kbd> visuale, <kbd>R</kbd> radio, <kbd>T</kbd> pilota automatico, <kbd>P</kbd> pausa</p>
+    <div id="modes" hidden>
+      <button data-to="race">Corri <small>gara, campionato, inseguimento</small></button>
+      <button data-to="online">Online con gli amici <small>fino a 8, con un codice</small></button>
+      <button data-to="split">In due su questo PC <small>schermo diviso</small></button>
+      <button data-to="city">Città libera <small>consegne o giro senza meta</small></button>
+    </div>
+    <div class="acts" id="links" hidden><button class="txt" data-to="cars">Garage</button><button class="txt" data-to="opts">Impostazioni</button><button class="txt" data-to="help">Comandi</button></div>
   </div>
 </section>
 
 <style>
-#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .5s}#hud.on{opacity:1}
+.pane{padding:clamp(14px,3.4vh,36px) clamp(16px,4vw,56px) 28px;background:linear-gradient(90deg,rgba(6,7,12,.94),rgba(6,7,12,.90) 60%,rgba(6,7,12,.55))}
+.pane>header{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin-bottom:18px}.pane h2{font:400 clamp(28px,4vw,40px)/1.05 var(--jp)}.pane h3{font:900 19px/1.2 var(--ui);margin:0 0 10px}
+.back{background:rgba(8,9,15,.78);border:2px solid rgba(246,236,217,.5);border-radius:4px;padding:0 14px;font-weight:900}.back:hover{border-color:var(--paper)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{border:2px solid rgba(246,236,217,.32);border-radius:4px;padding:0 16px;font-weight:900}.seg button[aria-pressed=true]{background:var(--paper);color:var(--night);border-color:var(--paper)}
+.tracks{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(218px,100%),1fr));gap:12px}.tracks button{display:grid;grid-template-columns:86px 1fr;gap:4px 12px;align-items:center;text-align:left;padding:10px;border-radius:6px;background:#10121b;border:2px solid transparent}.tracks button:hover{border-color:rgba(246,236,217,.4)}.tracks button[aria-pressed=true]{border-color:var(--red);background:#1c1118}.tracks canvas{width:86px;height:86px;grid-row:1/4}.tracks b{font-weight:900;font-size:17px;line-height:1.15;align-self:end}.tracks span{font:400 18px/1.1 var(--jp);color:var(--amber)}.tracks small{font-size:14px;line-height:1.25;color:var(--dim);align-self:start}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,320px);gap:26px 34px;align-items:start}.side{display:grid;gap:18px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}#race,#lobby{padding-bottom:92px}#rGo,#lGo{position:fixed;right:16px;bottom:16px;min-width:150px;box-shadow:0 0 0 8px rgba(6,7,12,.85)}}.touch [data-to=split]{display:none!important}
+.row{display:grid;grid-template-columns:1fr minmax(120px,1.15fr);gap:12px;align-items:center;min-height:48px}.row input[type=range]{width:100%;accent-color:var(--red);height:44px}select,.field{font:500 16px var(--ui);background:#14161f;color:var(--paper);border:1px solid rgba(246,236,217,.4);border-radius:4px;min-height:44px;padding:0 10px;width:100%}.row input[type=checkbox]{width:26px;height:26px;accent-color:var(--red);justify-self:start}
+.note{font-size:15px;color:var(--dim);max-width:62ch}.warn{color:var(--amber)}
+.mycar{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#10121b;border-radius:6px;padding:10px 14px}.mycar b{font-weight:900;font-size:18px;display:block;line-height:1.2}.mycar small{color:var(--dim);font-size:14px}
+</style>
+<section class="scr pane" id="race" hidden>
+  <header><button class="back" data-back>Indietro</button><h2 id="rTitle">Scegli la gara</h2></header>
+  <div class="two">
+    <div><div class="seg" id="rMode" style="margin-bottom:16px"></div><div class="tracks" id="rTracks"></div></div>
+    <div class="side">
+      <p class="note" id="rNote"></p>
+      <div id="rOpts"><label class="row"><span>Senso di marcia</span><select id="oRev"><option value="0">Normale</option><option value="1">Al contrario</option></select></label><label class="row" id="lLaps"><span>Giri</span><select id="oLaps"></select></label><label class="row" id="lDiff"><span>Avversari</span><select id="oDiff"><option value="facile">Tranquilli</option><option value="media">Svegli</option><option value="difficile">Spietati</option></select></label><label class="row" id="lNum"><span>Quanti</span><select id="oNum"></select></label></div>
+      <div class="mycar" id="car1"></div><div class="mycar" id="car2" hidden></div>
+      <button class="go" id="rGo">Via!</button>
+    </div>
+  </div>
+</section>
+
+<section class="scr pane" id="online" hidden>
+  <header><button class="back" data-back>Indietro</button><h2>Online con gli amici</h2></header>
+  <div class="two" style="max-width:980px"><div class="side">
+    <label><h3>Come ti chiami?</h3><input class="field" id="nName" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Il tuo nome in gara" style="max-width:300px"></label>
+    <div><h3>Apri una stanza</h3><p class="note" style="margin-bottom:10px">Ricevi un codice e un link da mandare agli amici. Decidi tu pista e modalità.</p><button class="go" id="nHost">Crea stanza</button></div>
+    <div><h3>Entra in una stanza</h3><div class="acts"><input class="field" id="nCode" maxlength="4" autocomplete="off" spellcheck="false" placeholder="Codice" aria-label="Codice della stanza" style="width:130px;text-transform:uppercase;font:400 24px var(--dot);text-align:center"><button class="alt" id="nJoin">Entra</button></div></div>
+    <p class="note warn" id="nMsg" role="status"></p>
+  </div><p class="note">I computer si collegano direttamente fra loro, senza account. Per incontrarsi usano un servizio pubblico gratuito (PeerJS). Con alcune reti aziendali o mobili il collegamento può non riuscire: in quel caso prova un’altra rete.</p></div>
+</section>
+
+<style>
+#lCode{font:400 clamp(44px,8vw,72px)/1 var(--dot);color:var(--vfd);letter-spacing:.06em}
+.crew{display:grid;gap:6px;margin:0;padding:0;list-style:none}.crew li{display:flex;align-items:center;gap:12px;background:#10121b;border-radius:6px;padding:9px 14px}.crew i{width:20px;height:20px;border-radius:50%;flex:none}.crew b{font-weight:900}.crew span{margin-left:auto;color:var(--dim);font-size:15px;text-align:right}
+</style>
+<section class="scr pane" id="lobby" hidden>
+  <header><button class="back" data-back>Esci dalla stanza</button><h2>Stanza</h2></header>
+  <div class="two"><div class="side">
+    <div class="acts" style="gap:12px 26px"><span id="lCode"></span><button class="alt" id="lCopy">Copia il link</button></div>
+    <ul class="crew" id="lCrew"></ul>
+    <p class="note" id="lNote"></p>
+    <div class="tracks" id="lTracks"></div>
+  </div><div class="side">
+    <div id="lSet"><label class="row"><span>Modalità</span><select id="lMode"><option value="gara">Gara</option><option value="inseguimento">Inseguimento</option><option value="citta">Giro insieme in città</option></select></label><label class="row"><span>Senso di marcia</span><select id="lRev"><option value="0">Normale</option><option value="1">Al contrario</option></select></label><label class="row"><span>Giri</span><select id="lLap"></select></label><label class="row"><span>Avversari del computer</span><select id="lAi"><option value="0">Nessuno</option><option value="6">Riempi fino a 6</option><option value="8">Riempi fino a 8</option></select></label><label class="row"><span>Bravura</span><select id="lDif"><option value="facile">Tranquilli</option><option value="media">Svegli</option><option value="difficile">Spietati</option></select></label></div>
+    <div class="mycar" id="car3"></div><button class="go" id="lGo">Via!</button>
+  </div></div>
+</section>
+
+<style>
+#cars{background:linear-gradient(90deg,rgba(6,7,12,.95),rgba(6,7,12,.86) 46%,rgba(6,7,12,0) 66%);padding-right:0}
+#cars>div{width:min(560px,100%);padding-right:16px}.fleet{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:18px}.fleet button{text-align:left;padding:9px 12px;border-radius:6px;background:#10121b;border:2px solid transparent;line-height:1.2}.fleet button b{display:block;font-weight:900}.fleet button small{font-size:14px;color:var(--dim)}.fleet button:hover{border-color:rgba(246,236,217,.4)}.fleet button[aria-pressed=true]{border-color:var(--red);background:#1c1118}.fleet .own small{color:var(--vfd)}
+#cName{font:400 30px/1.1 var(--jp)}.stat{display:grid;grid-template-columns:90px 1fr;gap:12px;align-items:center;font-size:15px;min-height:24px}.stat i{height:10px;background:rgba(246,236,217,.16)}.stat i b{display:block;height:100%;background:var(--vfd)}
+.sw{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}.sw button{width:44px;height:44px;border-radius:50%;border:3px solid transparent;background-clip:padding-box;box-shadow:0 0 0 1px rgba(246,236,217,.35)}.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--paper)}
+.up{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center;padding:8px 0;border-top:1px solid rgba(246,236,217,.2)}.up span{font-weight:900}.up small{font-size:14px;color:var(--dim);grid-column:1}.up button{grid-row:1/3;grid-column:2;background:var(--amber);color:#241300;font-weight:900;border-radius:4px;padding:6px 14px;min-width:104px}.up button:disabled{background:none;color:var(--dim);border:1px solid rgba(246,236,217,.3);opacity:1}
+@media(max-width:860px){#cars{background:linear-gradient(0deg,rgba(6,7,12,.96),rgba(6,7,12,.9) 58%,rgba(6,7,12,0) 78%);padding-top:44vh}#cars>header{position:fixed;top:12px;left:16px}}
+</style>
+<section class="scr pane" id="cars" hidden>
+  <header><button class="back" data-back>Fatto</button><h2>Garage</h2></header>
+  <div><p class="note" id="cYen" style="margin-bottom:10px"></p><div class="fleet" id="cList"></div>
+    <div class="acts" style="justify-content:space-between;margin-bottom:8px"><span id="cName"></span><button class="go" id="cBuy"></button></div><p id="cDesc" style="margin-bottom:10px"></p><div id="cStats" style="margin-bottom:16px"></div>
+    <h3>Vernice</h3><div class="sw" id="gPaint"></div><h3>Neon sotto scocca</h3><div class="sw" id="gNeon"></div><div id="cUp"><h3>Officina</h3><p class="note">I potenziamenti valgono nella città libera. In gara si corre ad armi pari.</p><div id="gUp"></div></div></div>
+</section>
+
+<style>
+.kl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:15px;margin:0}.kl dt,.kl dd{margin:0}.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:30px 44px;max-width:1080px}
+</style>
+<section class="scr pane" id="opts" hidden>
+  <header><button class="back" data-back>Indietro</button><h2>Impostazioni</h2></header>
+  <div class="cols"><section><h3>Suono</h3><label class="row"><span>Stazione radio</span><select id="sStation"></select></label><label class="row"><span>Musica</span><input type="range" id="sMusic" min="0" max="1" step="0.05"></label><label class="row"><span>Effetti</span><input type="range" id="sFx" min="0" max="1" step="0.05"></label><label class="row"><span>Musica veloce in gara</span><input type="checkbox" id="sFast"></label></section>
+  <section><h3>Immagine</h3><label class="row"><span>Qualità</span><select id="sQual"><option value="auto">Automatica</option><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option></select></label><label class="row"><span>Vista dall’alto</span><select id="sTop"><option value="gira">Gira con l’auto</option><option value="fissa">Fissa, nord in alto</option></select></label><label class="row"><span>Gocce sull’obiettivo</span><input type="checkbox" id="sLens"></label><label class="row"><span>Scossoni</span><input type="checkbox" id="sShake"></label><p class="note" id="sFps"></p></section></div>
+</section>
+<section class="scr pane" id="help" hidden>
+  <header><button class="back" data-back>Indietro</button><h2>Comandi</h2></header>
+  <div class="cols"><section><h3>Guida</h3><dl class="kl"><dt><kbd>W A S D</kbd></dt><dd>guida, anche con le frecce</dd><dt><kbd>Spazio</kbd></dt><dd>freno a mano, per derapare</dd><dt><kbd>Shift</kbd></dt><dd>turbo: si ricarica da solo e sulle pedane verdi</dd><dt><kbd>C</kbd></dt><dd>cambia visuale: dall’alto, inseguimento, larga, cofano, paraurti</dd><dt><kbd>B</kbd> <kbd>V</kbd></dt><dd>guarda indietro, camera da film</dd><dt><kbd>K</kbd></dt><dd>rimetti l’auto in pista</dd><dt><kbd>H</kbd> <kbd>L</kbd></dt><dd>clacson, fari</dd><dt><kbd>R</kbd></dt><dd>cambia stazione radio</dd><dt><kbd>P</kbd></dt><dd>pausa</dd></dl></section>
+  <section><h3>In due sullo stesso PC</h3><dl class="kl"><dt><kbd>W A S D</kbd></dt><dd>giocatore 1, con <kbd>Spazio</kbd> e <kbd>Shift</kbd> di sinistra</dd><dt><kbd>Frecce</kbd></dt><dd>giocatore 2, con <kbd>Invio</kbd> per il turbo e <kbd>Shift</kbd> di destra per il freno a mano</dd><dt>Gamepad</dt><dd>con uno solo lo usa il giocatore 2, con due uno a testa</dd></dl><h3 style="margin-top:22px">Solo in città</h3><dl class="kl"><dt><kbd>T</kbd></dt><dd>pilota automatico</dd><dt><kbd>X</kbd></dt><dd>rinuncia al carico</dd><dt><kbd>M</kbd> <kbd>I</kbd></dt><dd>zoom della mappa, nascondi il quadro</dd></dl></section>
+  <section><h3>In pista</h3><p class="note">Le frecce verdi spingono e ricaricano il turbo. I tombini arancioni sparano vapore a intervalli: chi ci passa sopra in quel momento decolla. Le chiazze iridescenti fanno scivolare. Le barriere gialle segnano le scorciatoie, strette ma più brevi. Quando i semafori rossi lampeggiano sta passando qualcosa di molto pesante.</p></section></div>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}#hud.on{opacity:1}
 #hud .box{position:absolute;background:var(--glass);border-radius:10px}
 #wallet{left:16px;top:16px;padding:8px 16px 10px;font:400 26px/1.1 var(--dot);color:var(--amber)}#wallet small{display:block;font:500 14px/1.3 var(--ui);color:var(--dim);margin-top:3px}
 #mission{left:50%;top:16px;transform:translate(-50%,-14px);width:min(440px,calc(100vw - 400px));padding:12px 18px;opacity:0;transition:.35s}#mission.show{opacity:1;transform:translate(-50%,0)}
@@ -70,22 +158,29 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 #mCare{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--dim);margin-top:4px}#mCare i{flex:1;height:6px;background:rgba(246,236,217,.16)}#mCare b{display:block;height:100%;background:var(--vfd);transition:width .3s}
 #map{left:16px;bottom:16px;width:200px;height:200px;border:3px solid #1c2023;border-radius:14px!important}
 #dash{right:16px;bottom:16px;width:320px;height:186px;border-radius:14px!important}
-#toasts{position:absolute;left:50%;top:62%;transform:translateX(-50%);display:grid;justify-items:center;gap:4px;text-align:center}#toasts p{font:900 19px/1.3 var(--ui);color:var(--paper);text-shadow:0 0 4px #000,0 1px 10px #000;animation:pop .25s}#toasts .good{color:var(--vfd)}#toasts .bad{color:var(--red)}#toasts .cash{color:var(--amber);font-size:26px}#toasts .out{opacity:0;transition:opacity .45s}@keyframes pop{from{transform:scale(1.35);opacity:0}}
+.racing #wallet,.racing #mission{display:none}.racing #say{bottom:auto!important;top:20px;transform:translate(-50%,-10px)}.racing #say.show{transform:translate(-50%,0)}.duo #say{display:none}.racing #dash{width:264px;height:153px}.racing #map{width:176px;height:176px}
+#toasts{position:absolute;left:50%;top:62%;transform:translateX(-50%);display:grid;justify-items:center;gap:4px;text-align:center;width:max-content;max-width:92vw}#toasts p{font:900 19px/1.3 var(--ui);color:var(--paper);text-shadow:0 0 4px #000,0 1px 10px #000;animation:pop .25s}#toasts .good{color:var(--vfd)}#toasts .bad{color:var(--red)}#toasts .cash{color:var(--amber);font-size:26px}#toasts .out{opacity:0;transition:opacity .45s}@keyframes pop{from{transform:scale(1.35);opacity:0}}
 #say{position:absolute;left:50%;bottom:26px;transform:translate(-50%,10px);width:min(440px,calc(100vw - 600px));text-align:center;opacity:0;transition:.35s;text-shadow:0 0 4px #000,0 1px 12px #000}#say.show{opacity:1;transform:translate(-50%,0)}#sWho{font-weight:900;color:var(--amber);font-size:15px}#sLine{font-size:18px;line-height:1.35}
 #zone{position:absolute;right:26px;top:20px;display:grid;justify-items:end;opacity:0;transition:opacity .6s;text-shadow:0 0 26px rgba(0,0,0,.9)}#zone.show{opacity:1}#zJp{font:400 clamp(40px,6vw,72px)/1 var(--jp)}#zName{font:900 24px/1.2 var(--ui)}#zSub{font-size:16px;color:var(--paper)}
-#fade{position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;transition:opacity 1.2s}
+.rh{position:absolute;top:0;bottom:0;left:0;width:100%;text-shadow:0 0 5px #000,0 2px 14px #000}.rh .pos{position:absolute;left:18px;top:8px;font:400 clamp(54px,8vw,88px)/1 var(--jp)}.rh .pos small{font:900 26px var(--ui);margin-left:4px}.rh .lap{position:absolute;right:18px;top:12px;text-align:right;font:900 24px/1.15 var(--ui)}.rh .lap i{display:block;font:400 26px/1.2 var(--dot);color:var(--vfd)}.rh .lap small{display:block;font:500 15px/1.35 var(--ui);color:var(--paper)}
+.rh .big{position:absolute;left:0;right:0;top:24%;text-align:center;font:400 clamp(60px,15vw,170px)/1 var(--jp);color:#fff1f0;text-shadow:0 0 8px #ff6a7a,0 0 30px #ff2440,0 0 90px #ff1238}.rh .big.pop{animation:cnt .9s}@keyframes cnt{from{transform:scale(1.7);opacity:0}25%{opacity:1}}.rh .wrong{position:absolute;left:0;right:0;top:40%;text-align:center;font:400 44px/1 var(--jp);color:var(--amber)}
+.rh .tb{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:none;text-align:center;font:400 40px/1 var(--dot);color:var(--vfd)}.rh .tb i{display:block;width:170px;height:9px;background:rgba(255,179,71,.22);margin-top:7px}.rh .tb b{display:block;height:100%;background:var(--amber)}.duo .rh{width:50%}.duo .rh+.rh{left:50%;border-left:3px solid #06070c}.duo .rh .tb{display:block}.duo #dash,.duo #map{display:none}.duo .rh .big{font-size:clamp(50px,9vw,120px)}
+#order{position:absolute;right:18px;top:116px;margin:0;padding:0;list-style:none;display:grid;gap:2px;justify-items:end;font-size:15px;line-height:1.35;text-shadow:0 0 5px #000,0 1px 10px #000}#order li.me{font-weight:900;color:var(--amber)}#order li.out{opacity:.45;text-decoration:line-through}.duo #order{display:none}
+#tags b{position:absolute;left:0;top:0;font:900 14px/1 var(--ui);white-space:nowrap;text-shadow:0 0 4px #000,0 0 8px #000;will-change:transform}
+@media(max-width:1020px){#say{width:min(400px,calc(100vw - 560px));bottom:22px}#map{width:150px;height:150px}#dash{width:250px;height:145px}#zone{top:104px}}
+@media(max-width:900px){html:not(.touch) #say{width:min(480px,calc(100vw - 32px));bottom:182px}}
+@media(max-width:760px){html:not(.touch) #mission{left:auto;right:16px;transform:none;width:calc(100vw - 180px)}#map,.racing #map{width:130px;height:130px}#dash,.racing #dash{width:210px;height:122px}}
 #touch{position:fixed;inset:0;display:none;pointer-events:none;user-select:none;-webkit-user-select:none}.touch #touch.on{display:block}#touch>*{position:absolute;pointer-events:auto;touch-action:none}
 #touch button{width:64px;height:64px;border-radius:50%;background:rgba(8,9,15,.55);border:2px solid rgba(246,236,217,.5);font-weight:900;font-size:14px;padding:0}#touch button.on{background:var(--paper);color:var(--night)}
 #touch [data-stick]{left:16px;bottom:22px;width:min(42vw,190px);height:84px;border-radius:42px;background:rgba(8,9,15,.5);border:2px solid rgba(246,236,217,.5);display:grid;place-items:center}#touch i{width:60px;height:60px;border-radius:50%;background:var(--paper);opacity:.85;pointer-events:none}
-.touch #map{width:112px;height:112px;left:12px;top:70px;bottom:auto}.touch #dash{width:172px;height:100px;top:12px;right:12px;bottom:auto}.touch #wallet{top:12px;left:12px;font-size:20px;padding:6px 12px}.touch #wallet small{display:none}.touch #mission{top:120px;width:min(330px,calc(100vw - 150px));left:auto;right:12px;transform:none}.touch #zone{top:215px}.touch #say{bottom:272px;width:min(420px,calc(100vw - 32px))}.touch #toasts{top:46%}
-@media(max-width:1020px){#say{width:min(400px,calc(100vw - 560px));bottom:22px}#map{width:150px;height:150px}#dash{width:250px;height:145px}#zone{top:104px}}
-@media(max-width:900px){html:not(.touch) #say{width:min(480px,calc(100vw - 32px));bottom:182px}}
-@media(max-width:760px){html:not(.touch) #mission{left:auto;right:16px;transform:none;width:calc(100vw - 180px)}#map{width:130px;height:130px}#dash{width:210px;height:122px}}
-@media(max-height:480px){.touch #mission{top:12px;right:196px;width:min(300px,calc(100vw - 400px))}.touch #zone{top:120px}.touch #say{bottom:16px;width:min(320px,calc(100vw - 460px))}}
+.touch #map,.touch .racing #map{width:112px;height:112px;left:12px;top:70px;bottom:auto}.touch #dash,.touch .racing #dash{width:172px;height:100px;top:12px;right:12px;bottom:auto}.touch #wallet{top:12px;left:12px;font-size:20px;padding:6px 12px}.touch #wallet small{display:none}.touch #mission{top:120px;width:min(330px,calc(100vw - 150px));left:auto;right:12px;transform:none}.touch #zone{top:215px}.touch #say{bottom:272px;width:min(420px,calc(100vw - 32px))}.touch #toasts{top:46%}
+.touch .rh .pos{left:12px;top:2px;font-size:54px}.touch .racing #map{top:66px}.touch .racing #say{top:196px;width:min(320px,calc(100vw - 32px))}.touch .racing #sLine{font-size:16px}.touch .rh .lap{top:118px;right:14px;font-size:19px}.touch #order{display:none}
+@media(max-height:480px){.touch #mission{top:12px;right:196px;width:min(300px,calc(100vw - 400px))}.touch #zone{top:120px}.touch #say{bottom:16px;width:min(320px,calc(100vw - 460px))}.touch .rh .lap{top:8px;right:200px}.touch .racing #say{top:14px;width:min(250px,calc(100vw - 610px))}.touch .racing #sLine{font-size:15px;line-height:1.25}.rh .big{font-size:min(15vw,32vh)!important}}
 </style>
 <div id="hud" aria-live="off">
   <div class="box" id="wallet"><span id="yen">¥0</span><small id="wSub">Primo turno</small></div>
   <div class="box" id="mission"><h2><span id="mWhat">Cerca un carico</span><span id="mTime"></span></h2><p id="mInfo"></p><div id="mCare" hidden><span>Integrità</span><i><b id="mCareBar"></b></i></div></div>
+  <div id="tags"></div><div id="rhs"></div><ol id="order"></ol>
   <div id="zone"><span id="zJp"></span><span id="zName"></span><span id="zSub"></span></div>
   <div id="toasts" role="status"></div>
   <div id="say"><p id="sWho"></p><p id="sLine"></p></div>
@@ -99,28 +194,17 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
   <button data-hold="boost" style="right:112px;bottom:108px">Turbo</button>
   <button data-press="camera" style="right:186px;bottom:200px;width:52px;height:52px;font-size:13px">Vista</button>
   <button data-press="radio" style="right:126px;bottom:200px;width:52px;height:52px;font-size:13px">Radio</button>
-  <button data-press="auto" style="right:66px;bottom:200px;width:52px;height:52px;font-size:13px">Auto</button>
+  <button data-press="reset" style="right:66px;bottom:200px;width:52px;height:52px;font-size:13px">In pista</button>
   <button data-press="pause" style="right:6px;bottom:200px;width:52px;height:52px;font-size:13px">Pausa</button>
 </div>
 
 <style>
-#menu{position:fixed;inset:0;background:rgba(6,7,12,.80);overflow:auto;display:grid;align-items:start;padding:clamp(16px,5vh,56px) clamp(16px,5vw,72px)}
-.sheet{max-width:1060px;margin:0 auto;width:100%;display:grid;gap:26px}.sheet header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px}.sheet h2{font:400 40px/1.05 var(--jp)}.sheet h3{font:900 21px/1.2 var(--ui);margin-bottom:12px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:30px 44px}
-.sw{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}.sw button{width:44px;height:44px;border-radius:50%;border:3px solid transparent;background-clip:padding-box;box-shadow:0 0 0 1px rgba(246,236,217,.35)}.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--paper)}
-.up{display:grid;grid-template-columns:1fr auto;gap:2px 14px;align-items:center;padding:8px 0;border-top:1px solid rgba(246,236,217,.2)}.up span{font-weight:900}.up small{font-size:14px;color:var(--dim);grid-column:1}.up button{grid-row:1/3;grid-column:2;background:var(--amber);color:#241300;font-weight:900;border-radius:4px;padding:6px 14px;min-width:104px}.up button:disabled{background:none;color:var(--dim);border:1px solid rgba(246,236,217,.3);cursor:default}
-.row{display:grid;grid-template-columns:1fr minmax(120px,1.2fr);gap:14px;align-items:center;min-height:48px}.row input[type=range]{width:100%;accent-color:var(--red);height:44px}.row select{font:500 16px var(--ui);background:#14161f;color:var(--paper);border:1px solid rgba(246,236,217,.4);border-radius:4px;min-height:44px;padding:0 10px;width:100%}.row input[type=checkbox]{width:26px;height:26px;accent-color:var(--red);justify-self:start}
-.kl{display:grid;grid-template-columns:auto 1fr;gap:9px 14px;font-size:15px;margin:0}.kl dt,.kl dd{margin:0}.sheet p{font-size:15px;color:var(--dim)}
+.over{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;padding:16px;background:rgba(6,7,12,.72)}.over>div{width:min(560px,100%);background:#0c0d15;border-radius:10px;padding:clamp(18px,4vw,32px);display:grid;gap:16px;border-top:6px solid var(--red)}.over h2{font:400 36px/1.05 var(--jp)}
+#rTable{width:100%;border-collapse:collapse;font-size:16px}#rTable td{padding:7px 6px;border-top:1px solid rgba(246,236,217,.16);text-align:right;white-space:nowrap}#rTable td:nth-child(2){text-align:left;font-weight:900;white-space:normal}#rTable td:first-child{font:400 20px var(--jp);text-align:left;width:34px}#rTable td:nth-child(n+3){font-family:var(--dot);font-size:17px}#rTable .me{color:var(--amber)}#rTable small{display:block;font:500 14px var(--ui);color:var(--dim)}
 </style>
-<div id="menu" hidden><div class="sheet" role="dialog" aria-label="Pausa">
-  <header><h2>In sosta</h2><div class="acts"><button class="go" id="bBack">Torna in strada</button><button class="alt" id="bMode">Passa a giro libero</button></div></header>
-  <div class="cols">
-    <section><h3>Garage</h3><p>Carrozzeria</p><div class="sw" id="gPaint"></div><p>Neon sotto scocca</p><div class="sw" id="gNeon"></div><div id="gUp"></div></section>
-    <section><h3>Radio e suono</h3><label class="row"><span>Stazione</span><select id="sStation"></select></label><label class="row"><span>Musica</span><input type="range" id="sMusic" min="0" max="1" step="0.05"></label><label class="row"><span>Effetti</span><input type="range" id="sFx" min="0" max="1" step="0.05"></label>
-      <h3 style="margin-top:22px">Grafica</h3><label class="row"><span>Qualità</span><select id="sQual"><option value="auto">Automatica</option><option value="low">Bassa</option><option value="medium">Media</option><option value="high">Alta</option></select></label><label class="row"><span>Gocce sull’obiettivo</span><input type="checkbox" id="sLens"></label><label class="row"><span>Scossoni</span><input type="checkbox" id="sShake"></label><p id="sFps"></p></section>
-    <section><h3>Comandi</h3><dl class="kl"><dt><kbd>W A S D</kbd></dt><dd>guida, anche con le frecce</dd><dt><kbd>Spazio</kbd></dt><dd>freno a mano, per derapare</dd><dt><kbd>Shift</kbd></dt><dd>turbo</dd><dt><kbd>C</kbd> <kbd>B</kbd></dt><dd>cambia visuale, guarda indietro</dd><dt><kbd>V</kbd></dt><dd>camera da film</dd><dt><kbd>R</kbd></dt><dd>cambia stazione</dd><dt><kbd>T</kbd></dt><dd>pilota automatico</dd><dt><kbd>H</kbd> <kbd>L</kbd></dt><dd>clacson, fari</dd><dt><kbd>X</kbd></dt><dd>rinuncia al carico</dd><dt><kbd>K</kbd></dt><dd>rimetti l’auto in carreggiata</dd><dt><kbd>M</kbd> <kbd>I</kbd></dt><dd>zoom mappa, nascondi quadro</dd></dl><p style="margin-top:14px">Il mouse trascinato gira la camera. Funziona anche un gamepad. In Giappone si guida a sinistra.</p></section>
-  </div>
-</div></div>
+<div class="over" id="pause" hidden><div role="dialog" aria-label="Pausa"><h2>In sosta</h2><div class="acts"><button class="go" id="bBack">Torna in strada</button><button class="alt" id="bAgain">Ricomincia</button><button class="alt" id="bMode">Passa a giro libero</button></div><label class="row"><span>Musica</span><input type="range" id="pMusic" min="0" max="1" step="0.05"></label><label class="row"><span>Effetti</span><input type="range" id="pFx" min="0" max="1" step="0.05"></label><div class="acts"><button class="txt" id="bCars">Garage</button><button class="txt" id="bOpts">Impostazioni</button><button class="txt" id="bHelp">Comandi</button><button class="txt" id="bQuit">Esci al menu</button></div></div></div>
+<div class="over" id="results" hidden><div role="dialog" aria-label="Risultati"><h2 id="eTitle"></h2><p class="note" id="eSub"></p><table id="rTable"></table><div class="acts"><button class="go" id="eNext"></button><button class="alt" id="eMenu">Cambia gara</button></div></div></div>
+
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js"}}</script>
 <script type="module" src="js/main.js"></script>
 </body>

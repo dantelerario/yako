@@ -79,7 +79,7 @@ function canvas(w, h) { const c = document.createElement('canvas'); c.width = w;
 // RGB = colore della parete, oppure filtro del vetro; A = 1 dove c'è vetro.
 export const FACADE = [
   { cw: 3.0, fh: 3.8 }, { cw: 3.6, fh: 3.1 }, { cw: 3.4, fh: 3.2 }, { cw: 3.2, fh: 3.2 },
-  { cw: 3.8, fh: 3.4 }, { cw: 3.2, fh: 3.9 }, { cw: 4.4, fh: 3.8 }
+  { cw: 3.8, fh: 3.4 }, { cw: 3.2, fh: 3.9 }, { cw: 4.4, fh: 3.8 }, { cw: 3.6, fh: 3.0 }
 ];
 
 export function facadeTexture() {
@@ -89,7 +89,7 @@ export function facadeTexture() {
     m.fillStyle = '#000'; m.fillRect(0, 0, S, S);
     const glass = (x, y, w, h, col = '#fff') => { g.fillStyle = col; g.fillRect(x, y, w, h); m.fillStyle = '#fff'; m.fillRect(x, y, w, h); };
     const solid = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); m.fillStyle = '#000'; m.fillRect(x, y, w, h); };
-    const wall = ['#4a525c', '#8a857c', '#77756f', '#8d7d6c', '#6a6f75', '#3c444f', '#6d6a62'][L];
+    const wall = ['#4a525c', '#8a857c', '#77756f', '#8d7d6c', '#6a6f75', '#3c444f', '#6d6a62', '#4a3222'][L];
     solid(0, 0, S, S, wall);
     if (L === 3) { // piastrelle
       for (let y = 0; y < S; y += 8) for (let x = 0; x < S; x += 16) {
@@ -146,6 +146,11 @@ export function facadeTexture() {
         else { solid(x + 34, y + 24, 60, 40, '#3e3f40'); for (let q = 0; q < 6; q++) solid(x + 36, y + 27 + q * 6, 56, 3, '#81807a'); }
         solid(x, y + 100, C, 8, '#8c8878'); solid(x, y + 112, C, 4, '#4c4a45'); g.fillStyle = 'rgba(110,58,28,.35)'; g.fillRect(x + R() * 100, y + 60, 14, 60);
       }
+    }
+    if (L === 7) for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) { // legno, graticci e carta di riso
+      const x = cx * C, y = cy * C; for (let q = 0; q < C; q += 11) { g.fillStyle = q % 22 ? '#4d3524' : '#3d2a1c'; g.fillRect(x, y + q, C, 10); } glass(x + 12, y + 18, 104, 82, R.pick(['#fff3d6', '#ffe9c2', '#fff8e6']));
+      if (R.chance(0.3)) { g.fillStyle = 'rgba(40,24,16,.8)'; const px = x + R.range(36, 92); g.beginPath(); g.arc(px, y + 58, 9, 0, 7); g.fill(); g.beginPath(); g.ellipse(px, y + 92, 17, 26, 0, 0, 7); g.fill(); solid(x + 12, y + 100, 104, 6, '#2c1d13'); }
+      g.fillStyle = '#2c1d13'; const lat = R.chance(0.5); for (let q = 0; q <= 104; q += lat ? 8 : 26) g.fillRect(x + 11 + q, y + 18, lat ? 3 : 4, 82); for (let q = 0; q <= 82; q += lat ? 41 : 20) g.fillRect(x + 12, y + 17 + q, 104, 3); solid(x, y, 7, C, '#2c1d13'); solid(x, y + 104, C, 8, '#33221a'); solid(x, y, C, 7, '#2c1d13');
     }
     // colature e sporco
     g.globalCompositeOperation = 'multiply';

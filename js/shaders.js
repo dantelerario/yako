@@ -6,12 +6,12 @@ import { MAP, SIGNAL_CYCLE } from './config.js';
 export const U = {
   uTime: { value: 0 }, uNeon: { value: null }, uNoise: { value: null }, uMapInv: { value: 1 / MAP },
   uHeadP: { value: new THREE.Vector3() }, uHeadD: { value: new THREE.Vector3(0, 0, 1) }, uHead: { value: 0 },
-  uFlash: { value: 0 }, uHaze: { value: new THREE.Color(0.03, 0.02, 0.05) }, uFogD: { value: 0.0042 }, uInterior: { value: 1 }
+  uFlash: { value: 0 }, uHaze: { value: new THREE.Color(0.03, 0.02, 0.05) }, uFogD: { value: 0.0042 }, uInterior: { value: 1 }, uCutH: { value: 9999 }, uTop: { value: 0 }, uCount: { value: -1 }
 };
 
 export const COMMON = /* glsl */`
 uniform sampler2D uNeon, uNoise;
-uniform float uTime, uMapInv, uHead, uFlash, uFogD, uInterior;
+uniform float uTime, uMapInv, uHead, uFlash, uFogD, uInterior, uCutH, uTop, uCount;
 uniform vec3 uHeadP, uHeadD, uHaze;
 float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -60,22 +60,28 @@ export function buildingMaterial(fac) {
     vert: /* glsl */`
       attribute vec4 iPos, iSize, iMisc; // iMisc: lit, seed, celle x, celle y ; iPos.w = strato
       attribute vec4 iEdge;
-      varying vec3 vP, vN; varying vec2 vC, vUv; flat varying vec4 vM, vE; flat varying vec3 vS; flat varying float vL;
+      varying vec3 vP, vN; varying vec2 vC, vUv; flat varying vec4 vM, vE; flat varying vec3 vS; flat varying float vL, vT;
       void main(){
-        vec3 q = position * iSize.xyz; vP = q + iPos.xyz; vN = normal;
+        // nella vista dall'alto i palazzi si accorciano: si vede la strada oltre i tetti
+        float hh = min(iSize.y, uCutH - iPos.y), kh = max(hh, .001) / iSize.y; vec3 q = position * vec3(iSize.x, max(hh, .001), iSize.z); vP = q + iPos.xyz; vN = normal; vT = kh;
         float nu = abs(normal.x) > .5 ? iSize.w : iMisc.z;
-        vUv = uv; vC = vec2(uv.x * nu, uv.y * iMisc.w); vM = iMisc; vE = iEdge; vL = iPos.w; vS = iSize.xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
+        vUv = abs(normal.y) > .5 ? uv : vec2(uv.x, uv.y * kh); vC = vec2(vUv.x * nu, vUv.y * iMisc.w); vM = iMisc; vE = iEdge; vL = iPos.w; vS = iSize.xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); if (hh < .4) gl_Position = vec4(2., 2., 2., 1.);
       }`,
     frag: /* glsl */`
       uniform highp sampler2DArray uFac;
-      varying vec3 vP, vN; varying vec2 vC, vUv; flat varying vec4 vM, vE; flat varying vec3 vS; flat varying float vL;
+      varying vec3 vP, vN; varying vec2 vC, vUv; flat varying vec4 vM, vE; flat varying vec3 vS; flat varying float vL, vT;
       vec3 roomTint(float h){ return h < .34 ? vec3(1.,.72,.40) : h < .62 ? vec3(1.,.88,.68) : h < .84 ? vec3(.72,.88,1.) : h < .9 ? vec3(1.,.32,.55) : h < .95 ? vec3(.30,.85,1.) : vec3(.75,.42,1.); }
       void main(){
         vec3 V = normalize(cameraPosition - vP), N = vN, col;
         if (N.y > .5) {
           vec3 a = vec3(.03) * (.6 + texture2D(uNoise, vP.xz * .1).b);
           col = a * lightAt(vP, N) * 2. + skyTone(.4) * .35;
+          if (vT < .999) { // tetto tagliato: pianta dell'edificio, lucernari, bordo acceso
+            vec2 m = (vUv - .5) * vS.xz, e2 = vS.xz * .5 - abs(m); float e = min(e2.x, e2.y); vec2 c = floor(m / 2.6), f = abs(fract(m / 2.6) - .5); float h = h21(c + vM.y * 91.);
+            float tl = smoothstep(.02, .0, abs(f.x - .5) * .5) + smoothstep(.02, .0, abs(f.y - .5) * .5); col = vec3(.020,.024,.034) * (.7 + .7 * h) * (1. - .35 * min(tl, 1.)) + neonAt(vP, 3.) * .11 + envAt(vP, reflect(-V, N)) * .16;
+            float k2 = h21(c + 3.7), bx = step(f.x, .30) * step(f.y, .24); col += roomTint(h21(c + 7.)) * step(.76, h) * step(f.x, .36) * step(f.y, .30) * .42 * step(2., e) * (.75 + .25 * sin(uTime * (.4 + h) + h * 40.)); col = mix(col, vec3(.10,.105,.115) * (.5 + lightAt(vP, N)), step(k2, .16) * bx * step(1.5, e) * step(h, .76)); col += vec3(1.,.08,.05) * step(.985, k2) * step(length(f), .10) * 5. * step(.5, fract(uTime * .6 + h));
+            col += (vE.a > 0. ? vE.rgb * 1.5 : roomTint(vM.y) * .30) * smoothstep(.42, .30, e) * smoothstep(.05, .12, e); }
         } else {
           vec4 t = texture(uFac, vec3(vC * .25 + floor(vM.y * vec2(97., 61.)) * .25, vL));
           vec3 al = pow(t.rgb, vec3(2.2));
@@ -110,7 +116,7 @@ export function buildingMaterial(fac) {
           col += (1. - t.a) * envAt(vP, R) * fr * .22 * smoothstep(.5,.75,drip);
           // profili led sugli spigoli delle torri
           if (vE.a > 0.) {
-            float wx = abs(N.x) > .5 ? vS.z : vS.x, ex = min(vUv.x, 1. - vUv.x) * wx, ey = (1. - vUv.y) * vS.y;
+            float wx = abs(N.x) > .5 ? vS.z : vS.x, ex = min(vUv.x, 1. - vUv.x) * wx, ey = (vT - vUv.y) * vS.y;
             float aa = max(fwidth(vUv.x * wx), .02);
             float e = smoothstep(.30 + aa, .22, ex) * step(6., vP.y) * (.55 + .45 * sin(vP.y * .16 - uTime * 1.4 + vM.y * 40.));
             e = max(e, smoothstep(.75 + aa, .55, ey));
@@ -168,8 +174,9 @@ export function signMaterial(atlas) {
           } else {
             vec3 al = col; col = col * I + al * lightAt(vP, vN) * .25;
           }
-          if (a < .4) discard;
+          if (a < .4 || vP.y > uCutH + 1.4) discard;
         } else {
+          if (vP.y > uCutH + 1.4) discard;
           col = vec3(.05,.052,.06) * lightAt(vP, vN) * 1.6;
         }
         gl_FragColor = vec4(fogIt(col, vP), 1.);
@@ -191,12 +198,16 @@ export function propMaterial(extra = {}) {
         if (k == 1.) vE *= sig(floor(aKind.z * 255. + .5), p, floor(aKind.w * 255. + .5));   // semaforo
         else if (k == 2.) vE *= .3 + .7 * step(.5, fract(uTime * .5 + p));                    // lampeggio lento
         else if (k == 3.) vE *= .8 + .2 * sin(uTime * 3. + p * 40.);                           // lanterna
+        else if (k == 5.) vE *= .22 + 1.1 * smoothstep(.0, .25, fract(uTime * 1.9 - p)) * smoothstep(.75, .4, fract(uTime * 1.9 - p));   // onda
+        else if (k == 6.) vE *= step(p * 10. - .5, uCount) * step(0., uCount) ;  // semaforo di partenza
+        else if (k == 7.) vE *= step(.5, fract(uTime * 1.1 + p));
         else if (k == 4.) { vec3 q = vec3(sin(uTime * 1.3 + p * 60.), 0., cos(uTime * 1.1 + p * 50.)) * .05; vP += q; }
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
       }`,
     frag: /* glsl */`
       varying vec3 vP, vN, vC; varying float vE;
       void main(){
+        if (vP.y > uCutH + 1.6) discard;
         vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), V = normalize(cameraPosition - vP);
         float fr = .04 + .5 * pow(1. - max(dot(V, N), 0.), 4.);
         vec3 col = vC * lightAt(vP, N) * 1.3 + envAt(vP, reflect(-V, N)) * fr * .5 + vC * vE;

@@ -5,7 +5,7 @@ import { mat } from './shaders.js';
 import { Bag } from './bag.js';
 import { hex } from './config.js';
 
-const K = { body: 0, head: 1, tail: 2, neon: 3, blinkL: 4, blinkR: 5, sign: 6, rev: 7, glass: 8 };
+const K = { body: 0, head: 1, tail: 2, neon: 3, blinkL: 4, blinkR: 5, sign: 6, rev: 7, glass: 8, blue: 9, red: 10 };
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 class CarBag extends Bag {
@@ -87,7 +87,7 @@ function lamps(b, W, zf, zr, yh, yt, o = {}) {
   b.mk(K.sign, 0, 0); b.box(0, yt - 0.28, zr - 0.01, 0.36, 0.13, 0.03, 0xe9ecdf, 0.3, 0, 'n');
 }
 const saloon = (L, W, H, o = {}) => {
-  const b = new CarBag(), z0 = -L / 2, z1 = L / 2, wr = 0.32, zr = z0 + L * 0.2, zf = z1 - L * 0.185, yb = 0.22, hood = o.hood || H * 0.62, deck = o.deck || H * 0.66;
+  const b = new CarBag(), z0 = -L / 2, z1 = L / 2, wr = o.wr || 0.32, zr = z0 + L * 0.2, zf = z1 - L * 0.185, yb = 0.22, hood = o.hood || H * 0.62, deck = o.deck || H * 0.66;
   const p = [[z0 + 0.06, yb + 0.08]]; arch(p, zr, yb, wr, wr + 0.07); arch(p, zf, yb, wr, wr + 0.07); p.push([z1 - 0.05, yb], [z1, 0.42], [z1 - 0.03, hood - 0.16], [z1 - 0.2, hood - 0.05], [o.cowl || L * 0.2, hood + 0.04], [0, deck], [z0 + 0.15, deck], [z0, deck - 0.14], [z0 + 0.02, 0.5]);
   const def = (v, u) => { const a = Math.abs(u); v.x *= 1 - 0.07 * ss(z1 - 0.8, z1, v.z) - 0.05 * ss(z0 + 0.7, z0, v.z) - (v.y > 0.6 ? 0.04 : 0); if (v.y > 0.6) v.y -= 0.04 * Math.pow(a, 5); if (v.z > z1 - 0.3) v.z -= 0.09 * a * a; };
   b.mk(K.body, 1, 0.85); b.loft(p, W / 2, def, 0xffffff, 6);
@@ -96,10 +96,62 @@ const saloon = (L, W, H, o = {}) => {
   b.mk(K.glass, 0, 1); b.loft(g, W / 2, gd(0), 0x07090c, 6); b.mk(K.body, 1, 0.85); b.loft([[r0, H - 0.05], [(r0 + r1) / 2, H], [r1, H - 0.04], [r1, H - 0.09], [r0, H - 0.1]], W / 2 * 1.01, gd(0.012), 0xffffff, 6);
   for (const s of [-1, 1]) { const X = y => s * W / 2 * (0.94 - 0.17 * ss(hood, H, y)); b.beam([X(hood), hood, c0], [X(H), H - 0.06, r0], 0.055, 0xffffff); b.beam([X(deck), deck - 0.03, e], [X(H), H - 0.06, r1], 0.075, 0xffffff); const m = (r0 + r1) / 2; b.beam([X(hood), hood, m + 0.05], [X(H), H - 0.03, m], 0.07, 0xffffff); b.box(s * (W / 2 + 0.03), hood + 0.02, c0 - 0.25, 0.18, 0.1, 0.12, 0xffffff); }
   b.mk(K.body, 0, 0.2); b.box(0, 0.17, 0, W * 0.68, 0.4, L * 0.86, 0x08090b); b.mk(K.body, 0, 0.4); b.box(0, 0.24, z1 - 0.02, W * 0.86, 0.16, 0.1, 0x101114); b.box(0, 0.26, z0 + 0.03, W * 0.86, 0.16, 0.1, 0x101114);
-  for (const s of [-1, 1]) { b.wheel(s * (W / 2 - 0.12), wr, zf, wr, 0.2, 0x8a8e94); b.wheel(s * (W / 2 - 0.12), wr, zr, wr, 0.2, 0x8a8e94); }
+  if (o.loose) b.slots = [[W / 2 - 0.1, zf], [W / 2 - 0.1, zr]].flatMap(([x, z]) => [[x, wr, z], [-x, wr, z]]); else for (const s of [-1, 1]) { b.wheel(s * (W / 2 - 0.12), wr, zf, wr, 0.2, 0x8a8e94); b.wheel(s * (W / 2 - 0.12), wr, zr, wr, 0.2, 0x8a8e94); }
   lamps(b, W, z1 - 0.02, z0 + 0.0, hood - 0.24, deck - 0.27, o.l || {});
   return b;
 };
+
+// Autocarro decorato con le sue file di luci
+function truck(loose) {
+  const b = new CarBag(), W = 2.15; b.mk(K.body, 1, 0.85);
+  const def = v => { if (v.z > 3) v.x *= 0.97; if (v.y > 1.6) v.x *= 0.95; }; b.loft([[1.55, 0.5], [3.2, 0.5], [3.28, 1.0], [3.2, 1.35], [2.95, 2.25], [1.55, 2.3]], W / 2, def, 0xffffff, 4);
+  b.mk(K.glass, 0, 1); b.box(0, 1.4, 3.08, W * 0.84, 0.72, 0.16, 0x07090c); for (const s of [-1, 1]) b.box(s * W * 0.482, 1.4, 2.45, 0.05, 0.62, 0.95, 0x07090c);
+  b.mk(K.body, loose ? 1 : 0, 0.7); b.box(0, 0.78, -0.95, 2.2, 2.15, 4.7, 0xb9bec4); b.mk(K.body, 0, 0.3); b.box(0, 0.45, -0.6, 1.1, 0.34, 6.2, 0x111216);
+  const c = [0xff2d6f, 0x19dfff, 0xffe04a, 0x35ff9e, 0xff7a1f]; b.mk(K.sign, 0, 0); for (const s of [-1, 1]) { for (let k = 0; k < 13; k++) { b.box(s * 1.12, 0.84, 1.25 - k * 0.37, 0.04, 0.09, 0.14, c[k % 5], 4); b.box(s * 1.12, 2.82, 1.25 - k * 0.37, 0.04, 0.06, 0.1, c[(k + 2) % 5], 3.4); if (loose) b.box(s * 1.02, 2.93, 1.25 - k * 0.37, 0.14, 0.05, 0.14, c[(k + 1) % 5], 3.6); } b.box(s * 1.115, 1.5, -0.95, 0.02, 0.05, 4.3, c[0], 1.6); b.box(s * 1.115, 2.3, -0.95, 0.02, 0.05, 4.3, c[1], 1.6); } for (let k = -4; k <= 4; k++) { b.box(k * 0.24, 2.36, 2.7, 0.13, 0.09, 0.1, c[(k + 5) % 5], 5); b.box(k * 0.25, 2.8, -3.32, 0.12, 0.07, 0.04, c[(k + 6) % 5], 3.5); } b.box(0, 2.46, 2.35, 1.3, 0.36, 0.14, 0xffc070, 1.8);
+  b.mk(K.body, 0, 0.95); b.box(0, 0.5, 3.24, 2.1, 0.34, 0.14, 0xc8ccd0); b.box(0, 1.1, -3.31, 0.03, 1.7, 0.02, 0x40444a);
+  if (loose) b.slots = [[0.93, 2.35], [0.9, -2.0]].flatMap(([x, z]) => [[x, 0.42, z], [-x, 0.42, z]]); else for (const s of [-1, 1]) { b.wheel(s * 0.93, 0.42, 2.35, 0.42, 0.26, 0xb0b4b8); b.wheel(s * 0.9, 0.42, -2.0, 0.42, 0.34, 0xb0b4b8); } lamps(b, 2.1, 3.3, -3.33, 0.62, 0.6, { hw: 0.34, hh: 0.2, tw: 0.4 }); return b;
+}
+function coach(L, loose) {
+  const b = new CarBag(), W = 2.42; b.mk(K.body, 1, 0.8); b.loft([[-L / 2, 0.4], [L / 2, 0.4], [L / 2 + 0.05, 1.0], [L / 2 - 0.02, 1.15], [-L / 2, 1.15]], W / 2, () => {}, 0xffffff, 4); b.loft([[-L / 2, 2.3], [L / 2 - 0.12, 2.3], [L / 2 - 0.2, 2.86], [L / 2 - 0.5, 2.98], [-L / 2 + 0.2, 2.98], [-L / 2, 2.8]], W / 2, () => {}, 0xffffff, 4);
+  b.mk(K.sign, 0, 0); b.box(0, 1.15, 0, W - 0.08, 1.16, L - 0.16, 0xfff0cc, 0.62, 0, 'nsew'); b.mk(K.body, 0, 0.4); const n = Math.floor(L / 1.76); for (let k = -n; k <= n; k++) b.box(0, 1.15, k * 0.88, W - 0.02, 1.16, 0.09, 0x202328, 0, 0, 'ew'); b.box(0, 0.42, 0, W * 0.8, 0.1, L * 0.96, 0x0a0b0d); for (let k = 0; k < L * 1.4; k++) b.box((k % 2 ? 1 : -1) * 0.82, 1.2, -L * 0.41 + k * 0.56, 0.42, 0.55 + (k * 7 % 4) * 0.05, 0.4, 0x15131a, 0, 0, 'nsewt');
+  b.mk(K.glass, 0, 1); b.box(0, 1.18, L / 2 - 0.02, W - 0.24, 1.06, 0.06, 0x0a0c10); b.mk(K.sign, 0, 0); b.box(0, 2.42, L / 2 - 0.12, 1.7, 0.3, 0.1, 0xff9a2a, 3.6); b.box(0, 2.4, -L / 2, 1.1, 0.28, 0.06, 0xff9a2a, 3); b.box(0, 1.25, -L / 2 - 0.01, 1.9, 0.9, 0.02, 0x9ac8e8, 0.25, 0, 'n');
+  const zf = L * 0.302, zr = -L * 0.281; if (loose) { b.slots = [[1.06, zf], [1.03, zr]].flatMap(([x, z]) => [[x, 0.46, z], [-x, 0.46, z]]); b.mk(K.body, 0, 0.5); b.box(0, 2.98, -L * 0.2, 1.4, 0.2, 1.6, 0xc8ccd0); b.box(0, 2.98, L * 0.22, 0.8, 0.12, 0.8, 0x8a8e94); } else for (const s of [-1, 1]) { b.wheel(s * 1.06, 0.46, zf, 0.46, 0.28, 0xa0a4a8); b.wheel(s * 1.03, 0.46, zr, 0.46, 0.34, 0xa0a4a8); } lamps(b, W, L / 2 + 0.05, -L / 2 - 0.02, 0.66, 0.72, { hw: 0.36, hh: 0.2, tw: 0.24, th: 0.34 }); return b;
+}
+
+// Numeri di gara a pixel, da leggere dall'alto
+const PIX = ['757', '262', '747', '717', '551', '617', '677', '711', '777', '771'].map((_, d) => [[7, 5, 5, 5, 7], [2, 6, 2, 2, 7], [7, 1, 7, 4, 7], [7, 1, 7, 1, 7], [5, 5, 7, 1, 1], [7, 4, 7, 1, 7], [7, 4, 7, 5, 7], [7, 1, 1, 1, 1], [7, 5, 7, 5, 7], [7, 5, 7, 1, 7]][d]);
+function number(b, txt, x, y, z, s, col = 0xffffff, e = 0.5) { b.mk(K.sign, 0, 0); const n = txt.length, w = s * 0.2; [...txt].forEach((ch, i) => PIX[+ch].forEach((row, r) => { for (let q = 0; q < 3; q++) if (row >> (2 - q) & 1) b.box(x - ((i - (n - 1) / 2) * 4 + q - 1) * w, y, z - (r - 2) * w, w * 0.96, 0.014, w * 0.96, col, e, 0, 't'); })); }
+
+// I mezzi guidabili: carrozzeria, ruote staccate e posizione delle luci
+const BUILD = {
+  kuroi() { const m = playerModel(); return { bagGeo: m.body, slots: m.wheels, r: 0.345, w: 0.27, yh: 0.45, yt: 0.66 }; },
+  taxi() { const b = saloon(4.55, 1.76, 1.46, { l: { tw: 0.4 }, loose: 1, wr: 0.34 }); b.mk(K.sign, 0, 0); b.box(0, 1.46, -0.05, 0.62, 0.17, 0.2, 0xffe9a0, 3.2); b.mk(K.body, 0, 0.8); for (const s of [-1, 1]) b.box(s * 0.85, 0.62, 0, 0.02, 0.12, 2.6, 0xf4f0e0); number(b, '36', 0, 1.475, -0.62, 0.52, 0x101014, 0); return { b, r: 0.34, w: 0.24, yh: 0.66, yt: 0.7 }; },
+  mame() { const b = saloon(3.4, 1.52, 1.8, { hood: 1.0, deck: 1.02, cowl: 1.42, rake: 0.34, r1: -1.52, end: -1.66, loose: 1, wr: 0.33, l: { tw: 0.16, th: 0.3 } }); b.mk(K.body, 0, 0.5); for (const x of [-0.5, 0.5]) b.box(x, 1.83, 0, 0.05, 0.05, 1.7, 0x9aa0a8); b.box(0, 1.87, 0.1, 1, 0.12, 0.9, 0x3a2a1c); number(b, '7', 0, 1.99, 0.1, 0.7); return { b, r: 0.33, w: 0.26, yh: 0.76, yt: 0.75 }; },
+  tofu() {
+    const b = new CarBag(), W = 1.5; b.mk(K.body, 1, 0.8); b.loft([[0.45, 0.42], [1.62, 0.36], [1.7, 0.7], [1.66, 1.0], [1.36, 1.72], [0.5, 1.76], [0.42, 1.0]], W / 2, v => { if (v.y > 1.1) v.x *= 0.93; }, 0xffffff, 5); b.mk(K.glass, 0, 1); b.beam([-0.58, 1.36, 1.545], [0.58, 1.36, 1.545], 0.5, 0x07090c); for (const s of [-1, 1]) b.box(s * 0.715, 1.12, 0.98, 0.04, 0.46, 0.72, 0x07090c);
+    b.mk(K.body, 1, 0.6); b.box(0, 0.62, -0.62, W, 0.1, 2.1, 0xffffff); for (const s of [-1, 1]) b.box(s * 0.72, 0.72, -0.62, 0.05, 0.3, 2.1, 0xffffff); b.box(0, 0.72, -1.66, W, 0.3, 0.05, 0xffffff); b.mk(K.body, 0, 0.2); b.box(0, 0.36, -0.1, 0.8, 0.28, 3, 0x0a0b0d); for (const [x, z, c] of [[-0.36, -0.1, 0xe9e2cc], [0.36, -0.1, 0xe9e2cc], [-0.36, -0.82, 0xe9e2cc], [0.36, -0.82, 0xb8c8d0], [0, -1.32, 0x8a5a30]]) b.box(x, 0.72, z, 0.62, 0.42, 0.6, c); b.mk(K.sign, 0, 0); b.ball(0.55, 1.42, -1.5, 0.15, 0.2, 0.15, 0xff4a2a, 2.6, 8, 5); b.mk(K.body, 0, 0.3); b.box(0.55, 0.9, -1.6, 0.04, 0.8, 0.04, 0x3a2a1c);
+    number(b, '13', 0, 1.775, 0.92, 0.5, 0x101014, 0); lamps(b, W, 1.7, -1.7, 0.66, 0.62, { tw: 0.2 }); b.slots = [[0.64, 1.02], [0.64, -1.0]].flatMap(([x, z]) => [[x, 0.32, z], [-x, 0.32, z]]); return { b, r: 0.32, w: 0.22, yh: 0.72, yt: 0.66 }; },
+  kaze() { const b = saloon(4.24, 1.74, 1.3, { hood: 0.78, deck: 0.9, cowl: 0.72, rake: 0.72, r1: -0.72, end: -1.5, loose: 1, wr: 0.33, l: { bar: true, hh: 0.1, tw: 0.4 } }); b.mk(K.body, 0, 0.6); for (const s of [-1, 1]) b.box(s * 0.865, 0.3, 0, 0.03, 0.2, 2.5, 0x101114); b.box(0, 0.86, 1.35, 1.3, 0.02, 1.1, 0x0c0d10); b.mk(K.body, 1, 0.8); b.box(0, 1.12, -1.92, 1.56, 0.04, 0.32, 0xffffff); for (const s of [-1, 1]) b.box(s * 0.6, 0.9, -1.92, 0.05, 0.24, 0.2, 0xffffff); number(b, '86', 0, 1.315, -0.28, 0.56, 0x101014, 0); return { b, r: 0.33, w: 0.25, yh: 0.55, yt: 0.64 }; },
+  kappa() {
+    const b = new CarBag(); b.mk(K.body, 1, 0.8); b.loft([[-1.3, 0.42], [1.2, 0.36], [1.72, 0.5], [1.6, 0.66], [0.7, 0.84], [-0.9, 0.82], [-1.35, 0.7]], 0.55, (v, u) => { v.x *= 1 - 0.35 * ss(0.4, 1.7, v.z); }, 0xffffff, 6); b.mk(K.body, 0, 0.3); b.box(0, 0.84, -0.12, 0.84, 0.1, 0.9, 0x0a0b0d); for (const x of [-0.24, 0.24]) { b.box(x, 0.8, -0.35, 0.36, 0.5, 0.16, 0x1a1c22); } b.box(0, 0.66, -1.35, 0.7, 0.46, 0.55, 0x6a6e74);
+    b.mk(K.body, 0, 0.8); const C = 0xd8dce0; for (const s of [-1, 1]) { b.beam([s * 0.5, 0.8, 0.65], [s * 0.42, 1.48, 0.2], 0.065, C); b.beam([s * 0.42, 1.48, 0.2], [s * 0.42, 1.5, -0.62], 0.065, C); b.beam([s * 0.42, 1.5, -0.62], [s * 0.5, 0.7, -1.4], 0.065, C); b.beam([s * 0.3, 0.55, 1.12], [s * 0.86, 0.4, 1.12], 0.07, 0x3a3e44); b.beam([s * 0.4, 0.55, -1.0], [s * 0.86, 0.42, -1.0], 0.07, 0x3a3e44); b.beam([s * 0.2, 0.9, -1.55], [s * 0.22, 1.25, -1.8], 0.09, 0x9a9ea4); } for (const z of [0.2, -0.62]) b.beam([-0.42, 1.49, z], [0.42, 1.49, z], 0.065, C); b.mk(K.body, 1, 0.8); b.box(0, 1.52, -0.21, 0.8, 0.03, 0.78, 0xffffff); number(b, '4', 0, 1.555, -0.21, 0.62);
+    b.mk(K.head, 0, 0); for (let k = -1.5; k <= 1.5; k++) b.box(k * 0.2, 1.52, 0.26, 0.15, 0.12, 0.06, 0xfff6e0, 6); lamps(b, 1.0, 1.66, -1.62, 0.56, 0.7, { hw: 0.16, tw: 0.12, th: 0.1 }); b.slots = [[0.86, 1.12, 0.4], [0.86, -1.0, 0.44]].flatMap(([x, z, r]) => [[x, r, z], [-x, r, z]]); return { b, r: 0.42, w: 0.34, yh: 0.6, yt: 0.75 }; },
+  yatai() {
+    const b = saloon(3.5, 1.56, 1.72, { hood: 0.98, deck: 1.0, cowl: 1.44, rake: 0.36, r1: -1.56, end: -1.7, loose: 1, wr: 0.33, l: { tw: 0.16, th: 0.3 } }); b.mk(K.sign, 0, 0); for (const s of [-1, 1]) { b.box(s * 0.74, 0.98, -0.45, 0.1, 0.56, 1.7, 0xffd08a, 1.1, 0, 'ew'); for (let q = 0; q < 5; q++) { b.mk(K.body, 0, 0.1); b.box(s * 0.82, 1.28, -1.16 + q * 0.355, 0.03, 0.34, 0.31, q % 2 ? 0xc2121f : 0xf4efe2, 0.12); b.mk(K.sign, 0, 0); } b.ball(s * 0.86, 1.36, 0.72, 0.13, 0.17, 0.13, 0xff4a2a, 2.6, 8, 5); }
+    b.mk(K.body, 0, 0.7); b.cyl(0, 1.72, -0.35, 0.34, 0.66, 0.36, 0xc2121f, 0.05, 18, false); b.mk(K.sign, 0, 0); b.cyl(0, 2.02, -0.35, 0.6, 0.6, 0.02, 0xf0b860, 0.45, 18); b.box(0.2, 2.05, -0.2, 0.3, 0.05, 0.24, 0xfff4e0, 0.4, 0.4); b.box(0.2, 2.09, -0.2, 0.12, 0.03, 0.12, 0xffa020, 0.8, 0.4); b.box(-0.22, 2.05, -0.5, 0.34, 0.04, 0.2, 0xc8705a, 0.25, -0.5); b.box(-0.28, 2.05, -0.12, 0.1, 0.22, 0.32, 0x143a22, 0.05); for (const o of [0, 0.09]) b.beam([0.55 + o, 2.32, -0.95], [-0.1 + o, 2.06, 0.05], 0.045, 0x8a5a30); return { b, r: 0.33, w: 0.25, yh: 0.74, yt: 0.74 }; },
+  oni() { const b = saloon(4.8, 1.96, 1.2, { hood: 0.84, deck: 0.92, cowl: 0.35, rake: 0.6, r1: -1.05, end: -1.85, loose: 1, wr: 0.37, l: { bar: true, hh: 0.12, tw: 0.5 } }); b.mk(K.body, 0, 0.6); b.box(0, 0.86, 1.2, 0.66, 0.2, 0.7, 0x15161a); b.box(0, 1.04, 1.42, 0.5, 0.05, 0.3, 0x9aa0a8); for (const x of [-0.24, 0.24]) b.box(x, 0.885, 1.3, 0.2, 0.012, 2.1, 0x101114); for (const x of [-0.24, 0.24]) { b.box(x, 1.225, -0.6, 0.2, 0.012, 0.9, 0x101114); b.box(x, 0.93, -2.05, 0.2, 0.012, 0.5, 0x101114); } b.mk(K.body, 0, 0.95); for (const s of [-1, 1]) for (let k = 0; k < 4; k++) b.beam([s * 0.88, 0.6, 0.95 - k * 0.2], [s * 1.0, 0.42, 0.8 - k * 0.2], 0.09, 0xb8bcc2); b.mk(K.body, 1, 0.8); b.box(0, 1.02, -2.2, 1.7, 0.05, 0.28, 0xffffff); number(b, '9', 0, 1.225, -0.6, 0.62); return { b, r: 0.38, w: 0.32, yh: 0.6, yt: 0.66 }; },
+  raijin() { const b = truck(true); number(b, '51', 0, 2.94, -0.9, 1.3); return { b, r: 0.44, w: 0.3, yh: 0.72, yt: 0.68, scale: [0.97, 0.95, 0.83] }; },
+  bus() { const b = coach(7.3, true); number(b, '88', 0, 3.0, 0.2, 1.3); return { b, r: 0.47, w: 0.3, yh: 0.76, yt: 0.86, scale: [0.95, 0.94, 0.96] }; },
+  kage() { const b = saloon(4.74, 1.84, 1.38, { l: { bar: true }, loose: 1, wr: 0.35 }); b.mk(K.body, 0, 0.7); for (const s of [-1, 1]) b.box(s * 0.9, 0.42, 0, 0.03, 0.42, 1.9, 0xf2f2ee); b.box(0, 1.38, -0.2, 1.24, 0.05, 0.3, 0x101216); b.mk(K.red, 0, 0); b.box(0.36, 1.43, -0.2, 0.5, 0.13, 0.26, 0xff1a1a, 7); b.mk(K.blue, 0, 0); b.box(-0.36, 1.43, -0.2, 0.5, 0.13, 0.26, 0x2a5aff, 8); b.mk(K.body, 0, 0.5); b.box(0, 0.36, 2.42, 1.1, 0.36, 0.08, 0x0e0f12); number(b, '09', 0, 1.40, -0.75, 0.5); return { b, r: 0.35, w: 0.26, yh: 0.62, yt: 0.7 }; },
+  zero() {
+    const b = new CarBag(); b.mk(K.body, 1, 0.98); b.loft([[-2.0, 0.42], [1.3, 0.3], [2.1, 0.4], [1.9, 0.52], [0.9, 0.7], [-0.6, 0.86], [-1.7, 0.84], [-2.08, 0.66]], 0.9, (v, u) => { const a = Math.abs(u); v.x *= (1 - 0.62 * ss(0.2, 2.1, v.z)) * (1 - 0.12 * ss(-1.2, -2.1, v.z)); v.y -= 0.12 * Math.pow(a, 3) * ss(0.4, 0.8, v.y); }, 0xffffff, 12); b.mk(K.glass, 0, 1); b.loft([[1.2, 0.6], [0.6, 0.86], [-0.1, 1.06], [-0.8, 1.02], [-1.5, 0.84], [-1.5, 0.7], [1.2, 0.5]], 0.5, (v, u) => { v.x *= 1 - 0.45 * ss(0.7, 1.1, v.y) - 0.3 * ss(0.2, 1.2, v.z); v.y -= 0.05 * u * u; }, 0x05070a, 8);
+    b.mk(K.body, 0, 0.7); for (const [x, z] of [[0.82, 0.95], [-0.82, 0.95], [0.86, -1.3], [-0.86, -1.3]]) { b.cyl(x, 0.3, z, 0.36, 0.40, 0.24, 0x15171c, 0, 16); b.beam([x * 0.5, 0.52, z], [x, 0.44, z], 0.12, 0x2a2e36); } b.mk(K.neon, 0, 0); for (const [x, z] of [[0.82, 0.95], [-0.82, 0.95], [0.86, -1.3], [-0.86, -1.3]]) { b.cyl(x, 0.545, z, 0.30, 0.30, 0.012, 0xffffff, 1, 16); b.cyl(x, 0.27, z, 0.34, 0.34, 0.03, 0xffffff, 1, 16, false); } b.box(0, 0.88, -1.15, 0.05, 0.02, 1.3, 0xffffff, 1); b.mk(K.body, 1, 0.9); for (const s of [-1, 1]) { b.beam([s * 0.6, 0.8, -1.6], [s * 0.72, 1.22, -2.0], 0.05, 0xffffff); } b.box(0, 1.22, -2.0, 1.6, 0.03, 0.26, 0xffffff); b.mk(K.tail, 0, 0); b.box(0, 0.66, -2.08, 1.3, 0.05, 0.04, 0xff1220, 3.4); b.mk(K.head, 0, 0); for (const s of [-1, 1]) b.box(s * 0.26, 0.44, 1.98, 0.22, 0.05, 0.06, 0xf4faff, 7); number(b, '0', 0.0, 0.905, -1.68, 0.36); b.slots = []; return { b, r: 0.1, w: 0.1, yh: 0.46, yt: 0.68, hover: 0.16 }; }
+};
+const models = new Map();
+export function racerModel(id) {
+  if (models.has(id)) return models.get(id); const m = (BUILD[id] || BUILD.kuroi)(), body = m.bagGeo || m.b.geometry(), slots = m.slots || m.b.slots; if (m.scale) { body.scale(...m.scale); slots.forEach(s => { s[0] *= m.scale[0]; s[2] *= m.scale[2]; }); }
+  const w = new CarBag(); w.wheel(0, 0, 0, m.r, m.w, 0x9aa0a8, true); const o = { body, wheel: w.geometry(), slots, r: m.r, yh: m.yh, yt: m.yt, hover: m.hover || 0 }; models.set(id, o); return o;
+}
 
 export const TYPES = [];
 {
@@ -108,20 +160,9 @@ export const TYPES = [];
   add('sedan', saloon(4.7, 1.8, 1.42, { l: { bar: true } }), 4.7, 1.8, 1.42, 24, [0xc8ccd2, 0x1a1c22, 0x5a6470, 0x8a1420, 0x203a6a, 0xeceef0]);
   add('coupe', saloon(4.3, 1.8, 1.24, { hood: 0.76, deck: 0.86, rake: 0.8, r1: -0.55, end: -1.75, l: { bar: true, hh: 0.09, tw: 0.4 } }), 4.3, 1.8, 1.24, 14, [0xd01a2a, 0xe8e8ea, 0xe8b810, 0x3a1a6a, 0x0a7a8a, 0x101014], { yh: 0.52, yt: 0.6 });
   { const b = saloon(3.4, 1.48, 1.84, { hood: 1.0, deck: 1.02, cowl: 1.42, rake: 0.34, r1: -1.52, end: -1.66, l: { tw: 0.16, th: 0.3 } }); add('kei', b, 3.4, 1.48, 1.84, 18, [0xf0f0ea, 0xbfd6dc, 0xe8c6c8, 0xb8c89a, 0x30343c], { yh: 0.76, yt: 0.75 }); }
-  { // autocarro decorato
-    const b = new CarBag(), W = 2.15; b.mk(K.body, 1, 0.85);
-    const def = v => { if (v.z > 3) v.x *= 0.97; if (v.y > 1.6) v.x *= 0.95; }; b.loft([[1.55, 0.5], [3.2, 0.5], [3.28, 1.0], [3.2, 1.35], [2.95, 2.25], [1.55, 2.3]], W / 2, def, 0xffffff, 4);
-    b.mk(K.glass, 0, 1); b.box(0, 1.4, 3.08, W * 0.84, 0.72, 0.16, 0x07090c); for (const s of [-1, 1]) b.box(s * W * 0.482, 1.4, 2.45, 0.05, 0.62, 0.95, 0x07090c);
-    b.mk(K.body, 0, 0.7); b.box(0, 0.78, -0.95, 2.2, 2.15, 4.7, 0xb9bec4); b.mk(K.body, 0, 0.3); b.box(0, 0.45, -0.6, 1.1, 0.34, 6.2, 0x111216);
-    const c = [0xff2d6f, 0x19dfff, 0xffe04a, 0x35ff9e, 0xff7a1f]; b.mk(K.sign, 0, 0); for (const s of [-1, 1]) { for (let k = 0; k < 13; k++) { b.box(s * 1.12, 0.84, 1.25 - k * 0.37, 0.04, 0.09, 0.14, c[k % 5], 4); b.box(s * 1.12, 2.82, 1.25 - k * 0.37, 0.04, 0.06, 0.1, c[(k + 2) % 5], 3.4); } b.box(s * 1.115, 1.5, -0.95, 0.02, 0.05, 4.3, c[0], 1.6); b.box(s * 1.115, 2.3, -0.95, 0.02, 0.05, 4.3, c[1], 1.6); } for (let k = -4; k <= 4; k++) { b.box(k * 0.24, 2.36, 2.7, 0.13, 0.09, 0.1, c[(k + 5) % 5], 5); b.box(k * 0.25, 2.8, -3.32, 0.12, 0.07, 0.04, c[(k + 6) % 5], 3.5); } b.box(0, 2.46, 2.35, 1.3, 0.36, 0.14, 0xffc070, 1.8);
-    b.mk(K.body, 0, 0.95); b.box(0, 0.5, 3.24, 2.1, 0.34, 0.14, 0xc8ccd0); b.box(0, 1.1, -3.31, 0.03, 1.7, 0.02, 0x40444a);
-    for (const s of [-1, 1]) { b.wheel(s * 0.93, 0.42, 2.35, 0.42, 0.26, 0xb0b4b8); b.wheel(s * 0.9, 0.42, -2.0, 0.42, 0.34, 0xb0b4b8); } lamps(b, 2.1, 3.3, -3.33, 0.62, 0.6, { hw: 0.34, hh: 0.2, tw: 0.4 });
+  { const b = truck(false);
     add('camion', b, 6.6, 2.2, 2.95, 9, [0x1f3a9a, 0xb81e28, 0xf0f0f0, 0x10704a], { yh: 0.72, yt: 0.68 }); }
-  { // autobus
-    const b = new CarBag(), L = 9.6, W = 2.42; b.mk(K.body, 1, 0.8); b.loft([[-L / 2, 0.4], [L / 2, 0.4], [L / 2 + 0.05, 1.0], [L / 2 - 0.02, 1.15], [-L / 2, 1.15]], W / 2, () => {}, 0xffffff, 4); b.loft([[-L / 2, 2.3], [L / 2 - 0.12, 2.3], [L / 2 - 0.2, 2.86], [L / 2 - 0.5, 2.98], [-L / 2 + 0.2, 2.98], [-L / 2, 2.8]], W / 2, () => {}, 0xffffff, 4);
-    b.mk(K.sign, 0, 0); b.box(0, 1.15, 0, W - 0.08, 1.16, L - 0.16, 0xfff0cc, 0.62, 0, 'nsew'); b.mk(K.body, 0, 0.4); for (let k = -5; k <= 5; k++) b.box(0, 1.15, k * 0.88, W - 0.02, 1.16, 0.09, 0x202328, 0, 0, 'ew'); b.box(0, 0.42, 0, W * 0.8, 0.1, L * 0.96, 0x0a0b0d); for (let k = 0; k < 14; k++) b.box((k % 2 ? 1 : -1) * 0.82, 1.2, -3.9 + k * 0.56, 0.42, 0.55 + (k * 7 % 4) * 0.05, 0.4, 0x15131a, 0, 0, 'nsewt');
-    b.mk(K.glass, 0, 1); b.box(0, 1.18, L / 2 - 0.02, W - 0.24, 1.06, 0.06, 0x0a0c10); b.mk(K.sign, 0, 0); b.box(0, 2.42, L / 2 - 0.12, 1.7, 0.3, 0.1, 0xff9a2a, 3.6); b.box(0, 2.4, -L / 2, 1.1, 0.28, 0.06, 0xff9a2a, 3); b.box(0, 1.25, -L / 2 - 0.01, 1.9, 0.9, 0.02, 0x9ac8e8, 0.25, 0, 'n');
-    for (const s of [-1, 1]) { b.wheel(s * 1.06, 0.46, 2.9, 0.46, 0.28, 0xa0a4a8); b.wheel(s * 1.03, 0.46, -2.7, 0.46, 0.34, 0xa0a4a8); } lamps(b, W, L / 2 + 0.05, -L / 2 - 0.02, 0.66, 0.72, { hw: 0.36, hh: 0.2, tw: 0.24, th: 0.34 });
+  { const L = 9.6, W = 2.42, b = coach(L, false);
     add('autobus', b, L, W, 3.0, 5, [0x1f6a4a, 0xe8e2cc, 0x9a1f2a, 0x24428a], { yh: 0.76, yt: 0.86 }); }
 }
 
@@ -136,7 +177,7 @@ export function carMaterial() {
         float blink = step(.5, fract(uTime * 1.4 + iPaint.w));
         if (k == 1.) e *= min(iState.z, 1.); else if (k == 2.) e *= (.62 + 2.1 * iState.x) * max(min(iState.z, 1.), iState.x);
         else if (k == 3.) { c = iNeon; e *= 4.2 * iState.w; } else if (k == 4.) e *= .02 + blink * step(.5, iState.y) ; else if (k == 5.) e *= .02 + blink * step(iState.y, -.5);
-        else if (k == 7.) e *= step(1.5, iState.z); vC = c; vK = vec4(k, aKind.z, e, 0.);
+        else if (k == 7.) e *= step(1.5, iState.z); else if (k == 9.) e *= step(.5, fract(uTime * 2.3)); else if (k == 10.) e *= step(fract(uTime * 2.3), .5); vC = c; vK = vec4(k, aKind.z, e, 0.);
         gl_Position = projectionMatrix * viewMatrix * w; }`,
     frag: /* glsl */`
       varying vec3 vP, vN, vC, vO; varying vec4 vK; varying float vPaint;
@@ -146,7 +187,7 @@ export function carMaterial() {
         vec2 q = abs(N.y) > .6 ? vO.xz * 2.3 : vec2(vO.z * 2.3, vO.y * 1.1 + uTime * .10); vec4 t = texture2D(uNoise, q), t2 = texture2D(uNoise, q * 3.7);
         vec2 b = (t2.rb - .5) * smoothstep(.45,.75, t.b); N = normalize(N + vec3(b.x, 0., b.y) * .34 * nr); if (dot(N, V) < 0.) N = reflect(N, V);
         float fr = pow(1. - max(dot(V, N), 0.), 4.), g = vK.y; vec3 R = reflect(-V, N);
-        vec3 L = lightAt(vP, N); float under = smoothstep(-.9, .2, N.y);
+        vec3 L = lightAt(vP, N); L /= 1. + .55 * max(L.r, max(L.g, L.b)); float under = smoothstep(-.9, .2, N.y);
         vec3 col = vC * L * (1.25 - .5 * g) * (.35 + .65 * under);
         col += envAt(vP, R) * mix(.03, mix(.30, 1.15, fr), g) * (vK.x > 7.5 ? 1.25 : 1.) * mix(vec3(1.), .45 + vC, vPaint * .6);
         col += pow(max(R.y, 0.), 40.) * g * (skyTone(1.) * 4. + neonAt(vP, 1.) * .8);

@@ -24,7 +24,7 @@ function geometry() {
 
 export class People {
   constructor(scene, quality) {
-    const n = this.n = quality.people, src = geometry(), g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]);
+    this.track = null; const n = this.n = quality.people, src = geometry(), g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]);
     this.a = {}; for (const k of ['iA', 'iB', 'iC', 'iD']) { const t = this.a[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, t); } g.instanceCount = n;
     const m = mat({ side: THREE.DoubleSide,
       vert: `attribute vec4 aCol, aKind, iA, iB, iC, iD; varying vec3 vP, vN, vC; varying float vE;
@@ -38,15 +38,16 @@ export class People {
     this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; scene.add(this.mesh); this.list = Array.from({ length: n }, () => ({})); this.crossers = []; this.onYelp = () => {}; this.rad = 105; this.near = [];
   }
   place(p, x, z, first) {
-    const L = this.near.length ? this.near : blocks, b = R.pick(L), side = R.pick(['n', 's', 'e', 'w']); p.b = b; p.side = side; p.dir = R.chance(0.5) ? 1 : -1; p.o = R(); const S = this.span(p); p.t = R.range(S[0], S[1]); p.wait = 0; p.cross = null; p.speed = R.range(1.05, 1.75); p.ph = R() * 6; p.walk = 1; p.dx = p.dz = p.vx = p.vz = 0; p.h = R.range(0.92, 1.07); p.umb = R.chance(0.84) ? 1 : 0; p.coat = R.pick(COATS); p.u = R.pick(UMB); p.seed = R(); p.idle = R.chance(0.13) ? 1e9 : 0; this.locate(p);
-    const d = Math.hypot(p.x - x, p.z - z); p.ok = d < this.rad && (first || d > 42); p.yaw = p.idle ? R() * 6.28 : p.head;
+    const L = this.near.length ? this.near : blocks, b = R.pick(L), side = R.pick(['n', 's', 'e', 'w']); p.b = b; p.side = side; p.dir = R.chance(0.5) ? 1 : -1; p.o = R(); const S = this.span(p); p.t = R.range(S[0], S[1]); p.wait = 0; p.cross = null; p.speed = R.range(1.05, 1.75); p.ph = R() * 6; p.walk = 1; p.dx = p.dz = p.vx = p.vz = 0; p.h = R.range(0.92, 1.07); p.umb = R.chance(0.84) ? 1 : 0; p.coat = R.pick(COATS); p.u = R.pick(UMB); p.seed = R(); p.idle = R.chance(0.13) ? 1e9 : 0; this.locate(p); p.cheer = 0; if (this.track) { const M = this.track.main, q = M.locate(p.x, p.z), D = Math.hypot(M.x[q.i] - p.x, M.z[q.i] - p.z); if (this.clash(p.x, p.z)) { p.ok = false; p.x = 9999; return; } if (D < 15 && R.chance(0.72)) { p.cheer = 1; p.idle = 1e9; p.look = Math.atan2(M.x[q.i] - p.x, M.z[q.i] - p.z); } }
+    const d = Math.hypot(p.x - x, p.z - z); p.ok = d < this.rad && (first || d > 42); p.yaw = p.cheer ? p.look : p.idle ? R() * 6.28 : p.head;
   }
+  clash(x, z) { const T = this.track; for (const r of [T.main, ...T.cuts.map(c => c.r)]) { const B = r.box; if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) continue; const q = r.locate(x, z); if (Math.abs(q.d) < r.w[q.i] + 0.9 && Math.hypot(r.x[q.i] - x, r.z[q.i] - z) < r.w[q.i] + 3) return true; } return false; }
   // tratto percorribile su un lato e quota laterale
   span(p) { const o = p.b.outer, w = p.b.sw[p.side], off = p.off = 1.3 + p.o * Math.max(0.2, w - 1.9); return p.side === 'n' || p.side === 's' ? [o.x0 + off, o.x1 - off] : [o.z0 + off, o.z1 - off]; }
   locate(p) { const o = p.b.outer; if (p.side === 'n') { p.x = p.t; p.z = o.z0 + p.off; } else if (p.side === 's') { p.x = p.t; p.z = o.z1 - p.off; } else if (p.side === 'w') { p.x = o.x0 + p.off; p.z = p.t; } else { p.x = o.x1 - p.off; p.z = p.t; } p.head = p.side === 'n' || p.side === 's' ? (p.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (p.dir > 0 ? 0 : Math.PI); }
   corner(p) { // fine del lato: gira l'angolo oppure attraversa
     const horiz = p.side === 'n' || p.side === 's', ni = p.b.i + (horiz ? p.dir : 0), nj = p.b.j + (horiz ? 0 : p.dir), ok = ni >= 0 && nj >= 0 && ni < N - 1 && nj < N - 1;
-    if (ok && R.chance(0.6)) { const nb = blocks[ni * (N - 1) + nj]; p.cross = { nb, n: horiz ? node(p.b.i + (p.dir > 0 ? 1 : 0), p.b.j + (p.side === 's' ? 1 : 0)) : node(p.b.i + (p.side === 'e' ? 1 : 0), p.b.j + (p.dir > 0 ? 1 : 0)), axis: horiz ? 0 : 1, on: false }; const o = p.b.outer; p.t = horiz ? (p.dir > 0 ? o.x1 - 0.7 : o.x0 + 0.7) : (p.dir > 0 ? o.z1 - 0.7 : o.z0 + 0.7); return; }
+    if (ok && !this.track && R.chance(0.6)) { const nb = blocks[ni * (N - 1) + nj]; p.cross = { nb, n: horiz ? node(p.b.i + (p.dir > 0 ? 1 : 0), p.b.j + (p.side === 's' ? 1 : 0)) : node(p.b.i + (p.side === 'e' ? 1 : 0), p.b.j + (p.dir > 0 ? 1 : 0)), axis: horiz ? 0 : 1, on: false }; const o = p.b.outer; p.t = horiz ? (p.dir > 0 ? o.x1 - 0.7 : o.x0 + 0.7) : (p.dir > 0 ? o.z1 - 0.7 : o.z0 + 0.7); return; }
     const from = p.side, at = horiz ? (p.dir > 0 ? 'e' : 'w') : (p.dir > 0 ? 's' : 'n'); p.side = at; const S = this.span(p); p.dir = from === 'n' || from === 'w' ? 1 : -1; p.t = p.dir > 0 ? S[0] : S[1];
   }
   update(dt, time, player, cam) {
@@ -60,14 +61,15 @@ export class People {
         if (p.cross.on) { mv = p.speed * (t > SIGNAL_CYCLE * WALK - 2.5 ? 1.9 : 1.15); p.t += p.dir * mv * dt; this.crossers.push(p); const o = p.cross.nb.outer, h = p.cross.axis === 0, edge = h ? (p.dir > 0 ? o.x0 + 1 : o.x1 - 1) : (p.dir > 0 ? o.z0 + 1 : o.z1 - 1); if ((p.t - edge) * p.dir > 0) { p.b = p.cross.nb; p.cross = null; const S = this.span(p); if (R.chance(0.35)) { p.t = p.dir > 0 ? S[0] : S[1]; } } }
       } else if (!p.idle) { mv = p.speed; p.t += p.dir * mv * dt; const S = this.span(p); if (p.dir > 0 ? p.t > S[1] : p.t < S[0]) this.corner(p); }
       if (p.cross) { const o = p.b.outer, w = p.off; if (p.side === 'n') { p.x = p.t; p.z = o.z0 + w; } else if (p.side === 's') { p.x = p.t; p.z = o.z1 - w; } else if (p.side === 'w') { p.x = o.x0 + w; p.z = p.t; } else { p.x = o.x1 - w; p.z = p.t; } } else this.locate(p);
+      if (this.track && !p.cheer && (p.chk = (p.chk || R()) - dt) < 0) { p.chk = 0.6; if (this.clash(p.x, p.z)) { p.ok = false; continue; } }
       // scansarsi dall'auto
       const ex = p.x + p.dx - px, ez = p.z + p.dz - pz, d = Math.hypot(ex, ez); if (d < 5.5 && vp > 2) { const s = Math.sin(player.yaw), c = Math.cos(player.yaw), l = ex * c - ez * s, sg = l >= 0 ? 1 : -1, f = (1 - d / 5.5) * 26; p.vx += c * sg * f * dt * 3; p.vz -= s * sg * f * dt * 3; mv = Math.max(mv, 3.4); if (d < 3.4 && !(p.yelp > time)) { p.yelp = time + 4; this.onYelp(p); } }
       if (d < 1.9) { const q = (1.9 - d) / (d || 1); p.dx += ex * q; p.dz += ez * q; }
       const f = Math.exp(-4 * dt); p.vx *= f; p.vz *= f; p.dx = (p.dx + p.vx * dt) * Math.exp(-0.5 * dt); p.dz = (p.dz + p.vz * dt) * Math.exp(-0.5 * dt); p.dx = clamp(p.dx, -4, 4); p.dz = clamp(p.dz, -4, 4);
       const sp = Math.hypot(p.vx, p.vz); if (sp > 1) mv = Math.max(mv, sp); p.walk += ((mv > 0.1 ? Math.min(1.25, 0.55 + mv * 0.3) : 0) - p.walk) * Math.min(1, dt * 8); p.ph += dt * (2.6 + mv * 3.0) * (mv > 0.05 ? 1 : 0); if (!p.idle) { const h = Math.atan2(Math.sin(p.head - p.yaw), Math.cos(p.head - p.yaw)); p.yaw += h * Math.min(1, dt * 7); }
-      const road = p.cross && p.cross.on && (() => { const o = p.b.outer; return p.x > o.x1 || p.x < o.x0 || p.z > o.z1 || p.z < o.z0; })(); p.y = (p.y ?? 0.15) + ((road ? 0 : 0.15) - (p.y ?? 0.15)) * Math.min(1, dt * 14);
+      const road = p.cross && p.cross.on && (() => { const o = p.b.outer; return p.x > o.x1 || p.x < o.x0 || p.z > o.z1 || p.z < o.z0; })(); p.y = (p.y ?? 0.15) + ((road ? 0 : 0.15) - (p.y ?? 0.15)) * Math.min(1, dt * 14); const hop = p.cheer ? Math.max(0, Math.sin(time * (5.5 + p.seed * 2) + p.ph * 9)) * 0.2 : 0;
       if ((p.x - cx) * fx + (p.z - cz) * fz < -4) continue; const q = j++;
-      iA.setXYZW(q, p.x + p.dx, p.y, p.z + p.dz, p.yaw); iB.setXYZW(q, p.ph, p.walk, p.umb, p.seed); iC.setXYZW(q, p.coat[0], p.coat[1], p.coat[2], p.h); iD.setXYZW(q, p.u[0][0], p.u[0][1], p.u[0][2], p.u[1]);
+      iA.setXYZW(q, p.x + p.dx, p.y + hop, p.z + p.dz, p.yaw); iB.setXYZW(q, p.ph, p.walk, p.umb, p.seed); iC.setXYZW(q, p.coat[0], p.coat[1], p.coat[2], p.h); iD.setXYZW(q, p.u[0][0], p.u[0][1], p.u[0][2], p.u[1]);
     }
     for (const k of ['iA', 'iB', 'iC', 'iD']) this.a[k].needsUpdate = true; this.mesh.geometry.instanceCount = j;
   }

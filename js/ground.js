@@ -136,7 +136,7 @@ export function buildGround(quality) {
           float k = mix(.17, .90, fr) * mix(.55, 1.12, pud); if (kind > 1.5) k *= .72;
           k *= 1. - .35 * mark;
           col += r * k;
-          col += neonAt(vP, .5) * .035 * (1. - pud);
+          col += neonAt(vP, .5) * .035 * (1. - pud); col += (al * 1.6 + .012) * neonAt(vP, 1.) * uTop * 1.5 + al * uTop * vec3(.10,.12,.16);
         } else col += envAt(vP, reflect(-V, N)) * .05;
         gl_FragColor = vec4(fogIt(col, vP), 1.);
       }`.replace(/uAx\(\)/g, 'vAx')
