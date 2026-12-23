@@ -1,10 +1,11 @@
 // Multiplayer: stanze con codice, collegamento diretto fra browser (WebRTC) tramite PeerJS.
 
 import { inCity } from './world.js';
+import { cleanSig } from './tuning.js';
 // Chi crea la stanza fa da arbitro: riceve lo stato di tutti e lo ridistribuisce, muove gli avversari e decide l'ordine d'arrivo.
 
-const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', PRE = 'yako-corse-v3-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export const MAX = 8, VERSION = 2;
+const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', PRE = 'yako-corse-v4-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const MAX = 8, VERSION = 3;
 export const cleanName = s => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Pilota';
 const HUES = [0xb50f1c, 0x0d2f86, 0xe0a010, 0x0c6b5c, 0xe8e6df, 0x6a1f8a, 0xd2541a, 0x15171d], GLOW = [0x19dfff, 0xff2d7a, 0xffb020, 0x35ff9e, 0xb35cff, 0xff3b2a, 0xf4f0ff];
 const num = (v, d = 0) => (Number.isFinite(v) ? v : d);
@@ -25,12 +26,12 @@ export class Net {
       if (!m || typeof m !== 'object') return;
       if (!id) { if (m.k !== 'hi') return; if (m.v !== VERSION) { c.send({ k: 'no', why: 'version' }); return; } if (this.players.length >= MAX) { c.send({ k: 'no', why: 'full' }); return; } id = 'p' + this.nid++; this.links.set(id, c); this.players.push(this.unique({ id, ...this.prof(m.p) })); c.send({ k: 'ok', id, code: this.code }); this.lobby(); this.cb.joined?.(this.players[this.players.length - 1]); return; }
       if (m.k === 'ping') return c.open && c.send({ k: 'pong', t: m.t, h: performance.now() }); if (m.k === 'prof') { const q = this.players.find(p => p.id === id); if (q) this.unique(Object.assign(q, this.prof(m.p))); this.lobby(); return; }
-      if (m.k === 's') { this.cb.state?.(id, m.d, num(m.t)); return; } if (m.k === 'fin' || m.k === 'horn' || m.k === 'say' || m.k === 'lap') { const o = { ...m, i: id }; this.all(o, id); this.cb.msg?.(o); }
+      if (m.k === 's') { this.cb.state?.(id, m.d, num(m.t)); return; } if (m.k === 'fin' || m.k === 'horn' || m.k === 'trap') { const o = { ...m, i: id }; this.all(o, id); this.cb.msg?.(o); }
     });
     const bye = () => { if (!id || !this.links.has(id)) return; this.links.delete(id); const q = this.players.find(p => p.id === id); this.players = this.players.filter(p => p.id !== id); this.all({ k: 'bye', i: id }); this.lobby(); this.cb.left?.(id, q?.name); }; c.on('close', bye); c.on('error', bye);
     c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') bye(); });
   }
-  prof(p) { p = p && typeof p === 'object' ? p : {}; return { name: cleanName(p.name), veh: String(p.veh || 'kuroi').slice(0, 10), paint: num(p.paint, 0xb50f1c) & 0xffffff, neon: num(p.neon, 0x19dfff) & 0xffffff }; }
+  prof(p) { p = p && typeof p === 'object' ? p : {}; return { name: cleanName(p.name), veh: String(p.veh || 'kuroi').slice(0, 10), paint: num(p.paint, 0xb50f1c) & 0xffffff, neon: num(p.neon, 0x19dfff) & 0xffffff, sig: cleanSig(p.sig) }; }
   to(id, m) { const c = this.links?.get(id); if (c?.open) c.send(m); }
   // in stanza ognuno ha una vernice e un neon diversi, per riconoscersi al volo
   unique(q) { for (const [k, list] of [['paint', HUES], ['neon', GLOW]]) { const used = this.players.filter(p => p !== q).map(p => p[k]); if (used.includes(q[k])) q[k] = list.find(c => !used.includes(c)) ?? q[k]; } return q; }
@@ -56,7 +57,7 @@ export class Net {
 
 // Stato compatto di un'auto e inseguimento morbido di quella remota
 const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
-export const pack = (v, r) => [r2(v.pos.x), r2(v.pos.z), r2(v.y), r3(v.yaw), r2(v.vel.x), r2(v.vel.z), r2(v.yawV), r2(v.steer), (v.brake ? 1 : 0) | (v.boosting ? 2 : 0) | (v.air > 0.05 ? 4 : 0) | (v.reverse ? 8 : 0) | (v.padT > 0 ? 16 : 0), r2(v.vy), r ? r2(r.prog) : 0, r ? r.lap : 0];
+export const pack = (v, r) => [r2(v.pos.x), r2(v.pos.z), r2(v.y), r3(v.yaw), r2(v.vel.x), r2(v.vel.z), r2(v.yawV), r2(v.steer), (v.brake ? 1 : 0) | (v.boosting ? 2 : 0) | (v.air > 0.05 ? 4 : 0) | (v.reverse ? 8 : 0) | (v.padT > 0 ? 16 : 0), r2(v.vy), r ? r2(r.prog) : 0, r ? r.lap : 0, r ? r.pts || 0 : 0];
 export function follow(v, dt, t) { // avvicina l'auto mostrata alla posizione prevista
   const n = v.net; if (!n) return; const d = n.d, age = Math.max(0, Math.min(0.45, t - n.t)), a = 0.5 * d[6] * age, c = Math.cos(a), s = Math.sin(a), vx = d[4] * c + d[5] * s, vz = d[5] * c - d[4] * s, x = d[0] + vx * age, z = d[1] + vz * age, fly = d[8] & 4, y = Math.max(-12, d[2] + (fly ? d[9] * age - 12 * age * age : 0));
   v.pos.x += d[4] * dt; v.pos.z += d[5] * dt; const e = Math.hypot(x - v.pos.x, z - v.pos.z), k = e > 14 ? 1 : 1 - Math.exp(-(6 + e * 2.2) * dt); v.pos.x += (x - v.pos.x) * k; v.pos.z += (z - v.pos.z) * k; const ty = d[3] + d[6] * Math.min(age, 0.25); let q = ty - v.yaw; q = Math.atan2(Math.sin(q), Math.cos(q)); v.yaw += e > 14 ? q : q * (1 - Math.exp(-14 * dt)); v.y += (y - v.y) * (e > 14 ? 1 : 1 - Math.exp(-16 * dt)); v.gy = fly ? v.y - 0.7 : v.y; v.city = inCity(v.pos.x, v.pos.z, 3) && v.y < 0.6; v.slope = fly || v.city && v.y < 0.05 ? 0 : v.slope + (Math.max(-0.7, Math.min(0.7, d[9] / Math.max(5, Math.abs(v.speed)))) - v.slope) * Math.min(1, dt * 8); v.vel.set(d[4], 0, d[5]); v.speed = d[4] * Math.sin(v.yaw) + d[5] * Math.cos(v.yaw); v.side = d[4] * Math.cos(v.yaw) - d[5] * Math.sin(v.yaw); v.yawV = d[6]; v.steer += (d[7] - v.steer) * Math.min(1, dt * 12); v.brake = d[8] & 1 ? 1 : 0; v.boosting = !!(d[8] & 2); v.reverse = !!(d[8] & 8); v.padT = d[8] & 16 ? 0.2 : 0; v.air = fly ? 0.2 : 0; v.slip = Math.max(0, Math.min(1, (Math.abs(v.side) - 2.6) / 5));

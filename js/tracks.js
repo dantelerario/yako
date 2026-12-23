@@ -5,6 +5,7 @@ import { roads, alleyAt, special } from './layout.js';
 import { clamp } from './config.js';
 import { Ribbon } from './ribbon.js';
 import { loops, DIRT, ground } from './world.js';
+import { placeTraps } from './traps.js';
 
 const V = i => roads[1][i], H = j => roads[0][j];
 // punti di passaggio
@@ -29,7 +30,7 @@ const defs = () => {
     { id: 'kasumi', jp: '霞特急', name: 'Kasumi espresso', key: 'kasumi', laps: 3, stars: 2, sub: 'Sopraelevata fra le torri: qui conta la velocità.',
       way: [n(7, 5), n(10, 5), n(10, 6), n(11, 6), n(11, 7), n(10, 7), n(10, 8), n(8, 8), n(8, 7), n(7, 7)], start: [9, 0.35],
       cuts: [{ way: [h(6, A(10, 6) - 15, 0), h(6, A(10, 6), 9), h(7, A(10, 6), 9), h(7, A(10, 6) - 15, 0)] }],
-      items: [{ t: 'deck', on: 0, from: 0.16, to: 0.86, h: 5.6, up: 46 }, { t: 'pad', on: 0, f: 0.5 }, { t: 'pad', on: 9, f: 0.7 }, { t: 'pad', on: 6, f: 0.3, side: -0.4 }, { t: 'ramp', on: 6, f: 0.62, h: 1.2 }, { t: 'puddle', on: 3, f: 0.5 }, { t: 'pad', on: 3, f: 0.75 }] },
+      items: [{ t: 'deck', on: 0, from: 0.16, to: 0.86, h: 5.6, up: 46 }, { t: 'pad', on: 0, f: 0.5 }, { t: 'pad', on: 9, f: 0.7 }, { t: 'pad', on: 6, f: 0.3, side: -0.4 }, { t: 'ramp', on: 6, f: 0.62, h: 1.2 }, { t: 'puddle', on: 3, f: 0.5 }, { t: 'pad', on: 3, f: 0.75 }, { t: 'bolt', on: 7, f: 0.5, every: 4.4 }] },
     { id: 'edo', jp: '江戸夜行', name: 'Notte a Edo', key: 'edo', laps: 3, stars: 2, sub: 'Strade strette fra case di legno e salti sulle gobbe.',
       way: [n(1, 5), n(3, 5), n(3, 6), n(4, 6), n(4, 7), n(2, 7), n(2, 8), n(0, 8), n(0, 6), n(1, 6)], start: [0, 0.35],
       cuts: [{ way: [h(6, A(3, 6) - 15, 0), h(6, A(3, 6), 9), h(7, A(3, 6), 9), h(7, A(3, 6) - 15, 0)] }],
@@ -49,11 +50,25 @@ const defs = () => {
     { id: 'fabbrica', jp: '鉄火工場', name: 'Ferro e fuoco', key: 'kojo', laps: 3, stars: 3, sub: 'Tubi, fiamme e una palla da demolizione in mezzo alla pista.',
       way: [n(8, 8), n(11, 8), n(11, 11), n(9, 11), v(9, bz('factory', 0.82), 13), b('factory', 0.78, 0.82, 13), b('factory', 0.78, 0.50, 13), b('factory', 0.22, 0.50, 13), h(9, bx('factory', 0.22), 13), n(8, 9)], start: [0, 0.3],
       cuts: [{ way: [b('factory', 0.30, 0.82, 0), b('factory', 0.44, 0.82, 10), b('factory', 0.44, 0.50, 10), b('factory', 0.34, 0.50, 0)] }],
-      items: [{ t: 'ball', on: 6, f: 0.32, kind: 'demolizione', every: 3.8 }, { t: 'cross', node: [11, 10], kind: 'treno', every: 17, off: 8 }, { t: 'pad', on: 1, f: 0.2 }, { t: 'pad', on: 2, f: 0.4 }, { t: 'ramp', on: 1, f: 0.42, h: 1.4 }, { t: 'steam', on: 8, f: 0.5 }, { t: 'puddle', on: 0, f: 0.55 }, { t: 'pad', on: 0, f: 0.75 }] },
+      items: [{ t: 'ball', on: 6, f: 0.32, kind: 'demolizione', every: 3.8 }, { t: 'cross', node: [11, 10], kind: 'treno', every: 17, off: 8 }, { t: 'pad', on: 1, f: 0.2 }, { t: 'pad', on: 2, f: 0.4 }, { t: 'ramp', on: 1, f: 0.42, h: 1.4 }, { t: 'cross', on: 8, f: 0.42, kind: 'carrello', every: 5.8 }, { t: 'puddle', on: 0, f: 0.55 }, { t: 'pad', on: 0, f: 0.75 }] },
     { id: 'gp', jp: '夜行大賞', name: 'Gran premio Yakō', key: 'kasumi', laps: 2, stars: 3, sub: 'Tutta la città in un giro solo. Quasi tre chilometri.',
       way: [n(2, 1), n(8, 1), n(8, 4), n(10, 4), n(10, 7), n(8, 7), n(8, 10), n(4, 10), n(4, 7), n(2, 7), n(2, 4), n(3, 4), n(3, 2), n(2, 2)], start: [0, 0.25],
       cuts: [],
-      items: [{ t: 'deck', on: 4, from: 0.14, to: 0.86, h: 5.6, up: 46 }, { t: 'pad', on: 0, f: 0.55 }, { t: 'ramp', on: 0, f: 0.7, h: 1.4 }, { t: 'cross', node: [8, 2], kind: 'treno', every: 16, off: 4 }, { t: 'pad', on: 4, f: 0.5 }, { t: 'ball', on: 7, f: 0.42, kind: 'palla', every: 3.6 }, { t: 'steam', on: 6, f: 0.3 }, { t: 'pad', on: 7, f: 0.7 }, { t: 'ramp', on: 8, f: 0.4, h: 1.2 }, { t: 'puddle', on: 9, f: 0.5 }, { t: 'pad', on: 12, f: 0.5 }] }
+      items: [{ t: 'deck', on: 4, from: 0.14, to: 0.86, h: 5.6, up: 46 }, { t: 'pad', on: 0, f: 0.55 }, { t: 'ramp', on: 0, f: 0.7, h: 1.4 }, { t: 'cross', node: [8, 2], kind: 'treno', every: 16, off: 4 }, { t: 'pad', on: 4, f: 0.5 }, { t: 'ball', on: 7, f: 0.42, kind: 'palla', every: 3.6 }, { t: 'steam', on: 6, f: 0.3 }, { t: 'pad', on: 7, f: 0.7 }, { t: 'ramp', on: 8, f: 0.4, h: 1.2 }, { t: 'puddle', on: 9, f: 0.5 }, { t: 'pad', on: 12, f: 0.5 }] },
+    // ---- Street X: circuiti stretti e chiusi, buoni anche per le gare di derapata
+    { id: 'xporto', only: 'x', jp: '箱庭', name: 'Cortile dei container', key: 'minato', laps: 4, stars: 2, sub: 'Serpentina fra le pile di container: più curve che rettilinei.',
+      way: [b('docks', 0.10, 0.10, 11), b('docks', 0.90, 0.10, 11), b('docks', 0.90, 0.37, 11), b('docks', 0.38, 0.37, 11), b('docks', 0.38, 0.64, 11), b('docks', 0.90, 0.64, 11), b('docks', 0.90, 0.91, 11), b('docks', 0.10, 0.91, 12)], start: [7, 0.4], cuts: [], items: [{ t: 'puddle', on: 4, f: 0.5 }] },
+    { id: 'xforno', only: 'x', jp: '溶鉱炉', name: 'Piazzale della fonderia', key: 'kojo', laps: 5, stars: 3, sub: 'Corto, stretto, senza un attimo per respirare.',
+      way: [b('factory', 0.10, 0.10, 11), b('factory', 0.52, 0.10, 11), b('factory', 0.52, 0.38, 11), b('factory', 0.90, 0.38, 11), b('factory', 0.90, 0.90, 12), b('factory', 0.52, 0.90, 11), b('factory', 0.52, 0.65, 11), b('factory', 0.10, 0.65, 12)], start: [7, 0.4], cuts: [], items: [{ t: 'puddle', on: 3, f: 0.5 }] },
+    { id: 'xgiostra', only: 'x', jp: '回転木馬', name: 'Dietro le giostre', key: 'yuen', laps: 4, stars: 1, sub: 'Curve larghe sotto le montagne russe: il posto giusto per imparare a derapare.',
+      way: [b('luna', 0.09, 0.09, 13), b('luna', 0.91, 0.09, 14), b('luna', 0.91, 0.91, 14), b('luna', 0.62, 0.91, 13), b('luna', 0.62, 0.36, 13), b('luna', 0.36, 0.36, 12), b('luna', 0.36, 0.63, 12), b('luna', 0.09, 0.63, 12)], start: [0, 0.4], cuts: [], items: [{ t: 'puddle', on: 1, f: 0.5 }] },
+    // ---- accelerazione: un viale intero, il resto dell'anello serve a fermarsi
+    { id: 'dviale', only: 'drag', dist: 800, jp: '零番大路', name: 'Viale Zero', key: 'denki', laps: 1, stars: 1, sub: 'Ottocento metri dritti sotto le insegne.',
+      way: [n(0, 6), n(12, 6), n(12, 5), n(0, 5)], start: [0, 0.07], cuts: [], items: [{ t: 'pad', on: 0, f: 0.34, side: 0.885 }, { t: 'pad', on: 0, f: 0.34, side: -0.885 }, { t: 'pad', on: 0, f: 0.56, side: 0.295 }] },
+    { id: 'dbaia', only: 'drag', dist: 850, jp: '湾岸線', name: 'Lungobaia', key: 'minato', laps: 1, stars: 2, sub: 'Pozzanghere e pedane su corsie diverse: conviene spostarsi.',
+      way: [n(10, 12), n(10, 0), n(11, 0), n(11, 12)], start: [0, 0.07], cuts: [], items: [{ t: 'pad', on: 0, f: 0.30, side: 0.295 }, { t: 'puddle', on: 0, f: 0.38, side: 0.885 }, { t: 'puddle', on: 0, f: 0.44, side: -0.295 }, { t: 'pad', on: 0, f: 0.52, side: -0.885 }, { t: 'pad', on: 0, f: 0.66, side: 0.885 }] },
+    { id: 'dmiya', only: 'drag', dist: 850, jp: '鳥居直線', name: 'Dritto al santuario', key: 'miya', laps: 1, stars: 3, sub: 'Un camion attraversa a metà strada. Guarda i lampeggianti prima di fidarti.',
+      way: [n(2, 0), n(2, 12), n(1, 12), n(1, 0)], start: [0, 0.07], cuts: [], items: [{ t: 'cross', node: [2, 5], kind: 'camion', every: 11, off: 4.9 }, { t: 'pad', on: 0, f: 0.28, side: -0.295 }, { t: 'puddle', on: 0, f: 0.36, side: 0.295 }, { t: 'pad', on: 0, f: 0.60, side: 0.885 }, { t: 'pad', on: 0, f: 0.60, side: -0.885 }] }
   ];
 };
 
@@ -70,7 +85,7 @@ function segW(a, c) { // larghezza del tratto fra due punti
 }
 
 // spezzata fitta con gli incroci raccordati ad arco
-function cityPath(way, closed, freeW = 5.2) {
+export function cityPath(way, closed, freeW = 5.2) {
   const m = way.length, segs = closed ? m : m - 1, W = []; for (let k = 0; k < segs; k++) { const a = way[k], c = way[(k + 1) % m]; W.push(segW(a, c) || (a.x === c.x || a.z === c.z ? (Math.abs(a.x - c.x) + Math.abs(a.z - c.z) > 0 && (a.r === 9 || a.r === 9.5) ? 2.95 : freeW) : freeW)); }
   const pts = []; // spezzata fitta con archi raccordati
   const put = (x, z, w) => pts.push([x, z, w]);
@@ -87,19 +102,19 @@ function cityPath(way, closed, freeW = 5.2) {
 // Fuori città: percorsi del mondo aperto, con salite, strapiombi e fondi diversi. Le posizioni sono frazioni del giro.
 const LAND = [
   { id: 'tengu', jp: '天狗峠', name: 'Passo Tengu', key: 'tengu', laps: 2, stars: 2, sub: 'Tornanti fra i cedri. In cima si vede tutta la città, se hai il tempo di guardare.',
-    items: [{ t: 'pad', f: 0.035 }, { t: 'pad', f: 0.30, side: 0.4 }, { t: 'ball', f: 0.385, kind: 'masso', every: 4.4 }, { t: 'puddle', f: 0.20 }, { t: 'ramp', f: 0.545, h: 1.5 }, { t: 'pad', f: 0.52 }, { t: 'ball', f: 0.665, kind: 'masso', every: 3.9 }, { t: 'pad', f: 0.80 }, { t: 'puddle', f: 0.885 }, { t: 'pad', f: 0.955 }] },
+    items: [{ t: 'pad', f: 0.035 }, { t: 'pad', f: 0.30, side: 0.4 }, { t: 'ball', f: 0.385, kind: 'masso', every: 4.4 }, { t: 'puddle', f: 0.20 }, { t: 'ramp', f: 0.545, h: 1.5 }, { t: 'pad', f: 0.52 }, { t: 'ball', f: 0.665, kind: 'masso', every: 3.9 }, { t: 'pad', f: 0.80 }, { t: 'cross', f: 0.845, kind: 'carrello', every: 6.2 }, { t: 'puddle', f: 0.885 }, { t: 'pad', f: 0.955 }] },
   { id: 'yuki', jp: '雪嵐', name: 'Bufera', key: 'yuki', laps: 2, stars: 3, grip: 0.86, sub: 'Neve marcia sotto la pioggia: si frena prima, si salta lontano.',
-    items: [{ t: 'pad', f: 0.04 }, { t: 'ball', f: 0.17, kind: 'neve', every: 4.6 }, { t: 'pad', f: 0.255 }, { t: 'ramp', f: 0.285, h: 1.7 }, { t: 'ball', f: 0.455, kind: 'neve', every: 4 }, { t: 'pad', f: 0.565 }, { t: 'pad', f: 0.700 }, { t: 'ramp', f: 0.735, h: 2.3 }, { t: 'pad', f: 0.90, side: -0.4 }] },
+    items: [{ t: 'pad', f: 0.04 }, { t: 'ball', f: 0.17, kind: 'neve', every: 4.6 }, { t: 'pad', f: 0.255 }, { t: 'ramp', f: 0.285, h: 1.7 }, { t: 'ball', f: 0.455, kind: 'neve', every: 4 }, { t: 'pad', f: 0.565 }, { t: 'bolt', f: 0.635, every: 4.4 }, { t: 'pad', f: 0.700 }, { t: 'ramp', f: 0.735, h: 2.3 }, { t: 'pad', f: 0.90, side: -0.4 }] },
   { id: 'shio', jp: '潮岬', name: 'Capo Marea', key: 'shio', laps: 2, stars: 2, sub: 'Scogliere, ponti sul mare e un faro che ti guarda passare.',
-    items: [{ t: 'pad', f: 0.045 }, { t: 'puddle', f: 0.14 }, { t: 'steam', f: 0.255, side: -0.4 }, { t: 'steam', f: 0.27, side: 0.4, off: 1.5 }, { t: 'pad', f: 0.235 }, { t: 'pad', f: 0.41 }, { t: 'ramp', f: 0.495, h: 1.7 }, { t: 'ball', f: 0.575, kind: 'boa', every: 4.2 }, { t: 'puddle', f: 0.68 }, { t: 'pad', f: 0.76 }, { t: 'ramp', f: 0.94, h: 1.4 }] },
+    items: [{ t: 'pad', f: 0.045 }, { t: 'puddle', f: 0.14 }, { t: 'steam', f: 0.255, side: -0.4 }, { t: 'steam', f: 0.27, side: 0.4, off: 1.5 }, { t: 'pad', f: 0.235 }, { t: 'pad', f: 0.41 }, { t: 'ramp', f: 0.495, h: 1.7 }, { t: 'ball', f: 0.575, kind: 'boa', every: 4.2 }, { t: 'storm', f: 0.345, amp: 24, every: 13 }, { t: 'puddle', f: 0.68 }, { t: 'pad', f: 0.76 }, { t: 'ramp', f: 0.94, h: 1.4 }] },
   { id: 'tanada', jp: '千枚田', name: 'Mille risaie', key: 'tanada', laps: 2, stars: 1, sub: 'Dossi, gradoni e acqua ferma: si sta più in aria che a terra.',
-    items: [{ t: 'pad', f: 0.03 }, { t: 'pad', f: 0.17 }, { t: 'puddle', f: 0.30 }, { t: 'pad', f: 0.355 }, { t: 'ramp', f: 0.455, h: 1.4 }, { t: 'ball', f: 0.545, kind: 'daruma', every: 4.4 }, { t: 'pad', f: 0.63 }, { t: 'puddle', f: 0.72 }, { t: 'ramp', f: 0.80, h: 1.5 }, { t: 'pad', f: 0.90 }] },
+    items: [{ t: 'pad', f: 0.03 }, { t: 'pad', f: 0.17 }, { t: 'puddle', f: 0.30 }, { t: 'pad', f: 0.355 }, { t: 'ramp', f: 0.455, h: 1.4 }, { t: 'ball', f: 0.545, kind: 'daruma', every: 4.4 }, { t: 'storm', f: 0.245, amp: 26, every: 12 }, { t: 'pad', f: 0.63 }, { t: 'puddle', f: 0.72 }, { t: 'ramp', f: 0.80, h: 1.5 }, { t: 'pad', f: 0.90 }] },
   { id: 'jigoku', jp: '地獄谷', name: 'Valle Inferno', key: 'jigoku', laps: 2, stars: 3, sub: 'Attorno al cratere, fra colate di lava e soffioni che ti sparano in aria.',
-    items: [{ t: 'steam', f: 0.10, side: 0.35 }, { t: 'steam', f: 0.115, side: -0.35, off: 1.3 }, { t: 'pad', f: 0.075 }, { t: 'ball', f: 0.235, kind: 'lava', every: 3.8 }, { t: 'pad', f: 0.30 }, { t: 'ramp', f: 0.43, h: 1.6 }, { t: 'steam', f: 0.52, side: 0.3 }, { t: 'pad', f: 0.585 }, { t: 'ball', f: 0.69, kind: 'lava', every: 4.2 }, { t: 'steam', f: 0.83, side: -0.3 }, { t: 'pad', f: 0.925 }] },
+    items: [{ t: 'steam', f: 0.10, side: 0.35 }, { t: 'steam', f: 0.115, side: -0.35, off: 1.3 }, { t: 'pad', f: 0.075 }, { t: 'ball', f: 0.235, kind: 'lava', every: 3.8 }, { t: 'pad', f: 0.30 }, { t: 'ramp', f: 0.43, h: 1.6 }, { t: 'steam', f: 0.52, side: 0.3 }, { t: 'pad', f: 0.585 }, { t: 'cross', f: 0.365, kind: 'carrello', every: 5.4 }, { t: 'ball', f: 0.69, kind: 'lava', every: 4.2 }, { t: 'steam', f: 0.83, side: -0.3 }, { t: 'pad', f: 0.925 }] },
   { id: 'ryu', jp: '竜の谷', name: 'Gola del drago', key: 'ryu', laps: 2, stars: 3, sub: 'Due ponti sospesi e un orlo senza muretto. Sotto, ottanta metri di niente.',
-    items: [{ t: 'pad', f: 0.035 }, { t: 'pad', f: 0.125 }, { t: 'puddle', f: 0.245 }, { t: 'ramp', f: 0.345, h: 1.5 }, { t: 'pad', f: 0.395 }, { t: 'ball', f: 0.47, kind: 'masso', every: 4.2 }, { t: 'pad', f: 0.565 }, { t: 'ramp', f: 0.715, h: 1.6 }, { t: 'puddle', f: 0.79 }, { t: 'pad', f: 0.91 }] },
+    items: [{ t: 'pad', f: 0.035 }, { t: 'pad', f: 0.125 }, { t: 'puddle', f: 0.245 }, { t: 'ramp', f: 0.345, h: 1.5 }, { t: 'pad', f: 0.395 }, { t: 'ball', f: 0.47, kind: 'masso', every: 4.2 }, { t: 'pad', f: 0.565 }, { t: 'bolt', f: 0.635, every: 4.2 }, { t: 'ramp', f: 0.715, h: 1.6 }, { t: 'puddle', f: 0.79 }, { t: 'pad', f: 0.91 }] },
   { id: 'anello', jp: '大環状', name: 'Grande anello', key: 'kasumi', laps: 1, stars: 2, sub: 'Più di sette chilometri attorno alla città, tutti da percorrere a tavoletta.',
-    items: [{ t: 'pad', f: 0.03 }, { t: 'ramp', f: 0.115, h: 1.5 }, { t: 'pad', f: 0.10 }, { t: 'puddle', f: 0.16 }, { t: 'pad', f: 0.24 }, { t: 'ball', f: 0.29, kind: 'palla', every: 3.6 }, { t: 'pad', f: 0.42 }, { t: 'ramp', f: 0.47, h: 1.6 }, { t: 'puddle', f: 0.55 }, { t: 'pad', f: 0.59 }, { t: 'ball', f: 0.69, kind: 'palla', every: 3.4 }, { t: 'pad', f: 0.76 }, { t: 'ramp', f: 0.84, h: 1.6 }, { t: 'pad', f: 0.92 }] }
+    items: [{ t: 'pad', f: 0.03 }, { t: 'ramp', f: 0.115, h: 1.5 }, { t: 'pad', f: 0.10 }, { t: 'puddle', f: 0.16 }, { t: 'pad', f: 0.24 }, { t: 'ball', f: 0.29, kind: 'palla', every: 3.6 }, { t: 'storm', f: 0.355, amp: 30, every: 13 }, { t: 'pad', f: 0.42 }, { t: 'ramp', f: 0.47, h: 1.6 }, { t: 'puddle', f: 0.55 }, { t: 'pad', f: 0.59 }, { t: 'bolt', f: 0.63, every: 4 }, { t: 'ball', f: 0.69, kind: 'palla', every: 3.4 }, { t: 'pad', f: 0.76 }, { t: 'ramp', f: 0.84, h: 1.6 }, { t: 'pad', f: 0.92 }] }
 ].map(d => ({ ...d, land: true }));
 
 // percorso all'incontrario
@@ -124,7 +139,8 @@ export class Track {
     this.sort();
     this.line();
   }
-  sort() { this.ramps = this.items.filter(i => i.t === 'ramp').map(i => ({ ...i, len: 5 + i.h * 5.5, hw: i.w * (i.half || 1) })); this.pads = this.items.filter(i => i.t === 'pad'); this.puddles = this.items.filter(i => i.t === 'puddle'); this.steam = this.items.filter(i => i.t === 'steam'); this.movers = this.items.filter(i => i.t === 'cross' || i.t === 'ball'); }
+  sort() { this.ramps = this.items.filter(i => i.t === 'ramp').map(i => ({ ...i, len: 5 + i.h * 5.5, hw: i.w * (i.half || 1) })); this.pads = this.items.filter(i => i.t === 'pad'); this.puddles = this.items.filter(i => i.t === 'puddle'); this.steam = this.items.filter(i => i.t === 'steam'); this.movers = this.items.filter(i => ['cross', 'ball', 'storm', 'bolt'].includes(i.t)); }
+  get traps() { return this._tr ||= this.d.only ? [] : placeTraps(this); }
   outside() { // pista del mondo aperto: il nastro esiste già, si aggiungono ostacoli, scorciatoia e muretti
     const d = this.d, rev = this.rev, src = loops[d.id], M = this.main = rev ? flipped(src) : flipped(flipped(src)); this.land = true; M.wl = new Uint8Array(M.n); M.wr = new Uint8Array(M.n); fences(M, d.stars);
     const c = DIRT[d.id]; this.cuts = []; if (c) { const r = rev ? flipped(c) : c; r.wl = new Uint8Array(r.n); r.wr = new Uint8Array(r.n); const a = M.locate(r.x[0], r.z[0]), e = M.locate(r.x[r.n - 1], r.z[r.n - 1]); this.cuts.push({ r, s0: a.s, s1: e.s < a.s ? e.s + M.len : e.s }); }
@@ -159,6 +175,9 @@ export class Track {
 export const TRACKS = [...defs(), ...LAND];
 const cache = new Map();
 export function getTrack(id, rev = false) { const k = id + (rev ? '~' : ''); if (!cache.has(k)) cache.set(k, new Track(TRACKS.find(t => t.id === id), rev)); return cache.get(k); }
+
+// quali piste si possono scegliere in ogni modalità
+export const tracksFor = mode => TRACKS.filter(t => mode === 'streetx' ? t.only === 'x' || ['lanterne', 'edo', 'denki'].includes(t.id) : mode === 'derapata' ? t.only === 'x' || (t.land && t.id !== 'anello') : mode === 'accelerazione' ? t.only === 'drag' : mode === 'duello' ? t.land && t.id !== 'anello' : !t.only);
 
 // Vero se il punto cade sul tracciato di qualche pista: la città lascia libero quello spazio.
 const all = TRACKS.filter(t => !t.land).map(t => getTrack(t.id));

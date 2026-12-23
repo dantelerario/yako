@@ -10,10 +10,14 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 
 - **Sedici piste**, tutte anche al contrario: nove in città e sette fuori, su un passo di montagna, nella neve, sulla scogliera, fra le risaie, sul vulcano, nella gola e sul grande anello da 7 km. Fino a 169 m di dislivello, con salti, scorciatoie, strapiombi, treni merci e massi
 - **Dodici mezzi**, dal furgoncino al bus di linea: tre sono già tuoi, gli altri si comprano con quello che vinci
-- **Quattro modalità**: gara singola, campionato, inseguimento (l'ultimo viene eliminato), cronometro con fantasma
+- **Otto modalità**: gara singola, campionato, inseguimento (l'ultimo viene eliminato), derapata a punti, accelerazione col cambio manuale, Street X senza turbo, duello in montagna contro il padrone di ogni passo, cronometro con fantasma
+- **Sei tracciati in più** per quelle modalità: tre circuiti stretti e tre viali da ottocento metri
+- **Turbo da guadagnare**: si carica in scia, derapando, guidando pulito e cambiando marcia al momento giusto
+- **Trappole**: frane, insegne che cadono, container, lava, condotte del gas e piloni, da far scattare addosso a chi ti precede. In più tornado, fulmini e carrelli impazziti
+- **Elaborazioni**: sette categorie di pezzi, un voto all'auto e sei copertine di riviste inventate, con la foto della tua auto da scaricare
 - **Online fino a 8**, con un codice di quattro caratteri, e **in due sullo stesso PC** a schermo diviso
 - **Cinque visuali**: dall'alto, inseguimento, larga, cofano, paraurti, più la camera da film
-- **Mondo aperto** di circa 4 x 4 km: la città con dieci quartieri al centro, sei territori attorno, traffico, passanti, consegne e pilota automatico
+- **Mondo aperto** di circa 4 x 4 km: la città con dieci quartieri al centro, sei territori attorno, traffico, passanti, consegne con richieste dei clienti, rivali da sfidare a barra dello spirito, nove tratti cronometrati e pilota automatico
 - **Guida** con aderenza calcolata per asse, trasferimento di carico, sospensioni, trazione anteriore, posteriore o integrale
 - Radio con cinque brani synth originali
 
@@ -30,6 +34,8 @@ I browser si collegano direttamente fra loro (WebRTC). Per trovarsi usano il ser
 | `W A S D` o frecce | guida |
 | `Spazio` | freno a mano |
 | `Shift` | turbo |
+| `E` | cambia marcia: nel rosso è perfetta |
+| `Q` | in gara fa scattare le trappole, in giro libero lampeggia ai rivali |
 | `C` | cambia visuale |
 | `B`, `V` | guarda indietro, camera da film |
 | `K` | rimetti l'auto in pista |
@@ -38,7 +44,7 @@ I browser si collegano direttamente fra loro (WebRTC). Per trovarsi usano il ser
 | `T`, `X` | in giro libero: pilota automatico, rinuncia al carico |
 | `M`, `I` | zoom della mappa, nascondi il quadro |
 
-In due sullo stesso PC: il primo usa `W A S D`, `Spazio` e `Shift` sinistro; il secondo le frecce, `Invio` per il turbo e `Shift` destro per il freno a mano. Funzionano anche i gamepad e, su telefono, i comandi a sfioramento.
+In due sullo stesso PC: il primo usa `W A S D`, `Spazio`, `Shift` sinistro, `E` e `Q`; il secondo le frecce, `Invio` per il turbo, `Shift` destro per il freno a mano, il tasto alla sua sinistra per la marcia e `.` per le trappole. Funzionano anche i gamepad e, su telefono, i comandi a sfioramento.
 
 ## Avvio in locale
 
@@ -56,7 +62,10 @@ npx serve .
 | `js/menus.js`, `js/hud.js`, `js/input.js` | menu, garage e stanza online, quadro strumenti, comandi |
 | `js/tracks.js`, `js/trackview.js` | tracciati, traiettoria ideale, allestimento e ostacoli delle piste |
 | `js/world.js`, `js/ribbon.js`, `js/land.js` | terreno e strade fuori città, geometria dei tracciati, paesaggi |
-| `js/race.js` | griglia, giri, posizioni, avversari, eliminazione |
+| `js/race.js` | griglia, giri, posizioni, avversari, regole di ogni modalità |
+| `js/traps.js`, `js/trapview.js` | trappole e imprevisti: movimento e aspetto |
+| `js/roam.js` | rivali e tratti cronometrati del mondo libero |
+| `js/tuning.js`, `js/cover.js` | elaborazioni, voto, copertine |
 | `js/net.js` | stanze e sincronizzazione online |
 | `js/vehicles.js`, `js/cars.js`, `js/fleet.js`, `js/player.js` | numeri, modelli e dinamica di guida dei mezzi |
 | `js/layout.js`, `js/city.js`, `js/bag.js`, `js/config.js` | pianta della città, edifici, insegne, quartieri, qualità grafica |

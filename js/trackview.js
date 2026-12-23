@@ -7,9 +7,10 @@ import { onRoad, blockAt } from './layout.js';
 import { DISTRICTS } from './config.js';
 import { ground } from './world.js';
 import { moverState, steamState } from './player.js';
+import { TrapView, hazard } from './trapview.js';
 
 export class TrackView {
-  constructor(scene, track) {
+  constructor(scene, track, calm = false) {
     this.scene = scene; this.T = track; this.group = new THREE.Group(); this.mat = propMaterial(); const T = track, M = T.main, D = DISTRICTS[T.d.key], cA = D.pal[0], cB = D.pal[1]; this.bags = new Map(); const bag = (x, z) => { const k = Math.floor(x / 160) * 99 + Math.floor(z / 160); if (!this.bags.has(k)) this.bags.set(k, new Bag()); return this.bags.get(k); };
     const Y0 = p => T.land ? p.y : 0, gy = (x, z, y) => y > 0.05 || T.land ? y : onRoad(x, z) ? 0 : 0.15;
     const edge = (R, q, sd, w) => { const i = R.at(q); return [R.x[i] + R.tz[i] * w * sd, R.z[i] - R.tx[i] * w * sd]; };
@@ -39,9 +40,9 @@ export class TrackView {
     for (const p of T.steam) { const s = M.sample(p.s, p.d), B = bag(s.x, s.z); const h = Y0(s); B.setKind(); B.cyl(s.x, h, s.z, 1.3, 1.3, 0.03, 0x4a4e54, 0, 20); for (let k = -3; k <= 3; k++) B.box(s.x + k * 0.32, h + 0.032, s.z, 0.08, 0.012, 2.1 - Math.abs(k) * 0.3, 0x0a0b0d, 0, 0, 't'); B.setKind(7, 0); for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; B.box(s.x + Math.cos(a) * 1.5, h + 0.02, s.z + Math.sin(a) * 1.5, 0.22, 0.06, 0.22, 0xff8a1f, 5); } B.setKind(); }
     // ---- pubblico fuori città: sagome con ombrelli dietro le barriere, più fitte al via
     if (T.land) for (let k = 0; k < 150; k++) { const q = k < 70 ? (k * 1.9 + M.len - 60) % M.len : (k - 70) / 80 * M.len, sd = (k * 7) % 3 ? 1 : -1, i = M.at(Math.round(q / M.ds)); if (M.br[i] || (k >= 70 && Math.abs(M.k[i]) < 0.012)) continue; for (let j = 0; j < (k < 70 ? 1 : 3); j++) { const p = M.sample(q + j * 1.3, sd * (M.w[i] + 2.4 + (k * 13 + j * 5) % 3 * 0.8)); if (inside(M, p.x, p.z)) continue; const y = ground(p.x, p.z).y, B = bag(p.x, p.z), c = [0xff2d7a, 0x19dfff, 0xffb020, 0xe8e6df, 0x35ff9e, 0x7a5cff][(k + j) % 6]; B.setKind(4, (k * 0.137 + j * 0.3) % 1); B.cyl(p.x, y - 0.2, p.z, 0.24, 0.17, 1.5, [0x23262e, 0x3a2f28, 0x1b2a44, 0x5a5e66][k % 4], 0, 6, false); B.ball(p.x, y + 1.46, p.z, 0.13, 0.15, 0.13, 0xc89a7a, 0, 6, 4); B.cyl(p.x, y + 1.9, p.z, 0.66, 0.04, 0.26, c, 0.35, 8, false); B.setKind(); } }
-    this.movers = T.movers.map(m => this.mover(m, bag, gy));
+    this.movers = (calm ? [] : T.movers).map(m => (m.t === 'storm' || m.t === 'bolt' || m.kind === 'carrello' ? hazard(m, T, this.group, this.mat, bag) : this.mover(m, bag, gy)));
     if (T.puddles.length) { const g = new THREE.BufferGeometry(), v = [], u = [], ix = []; for (const p of T.puddles) for (let k = 0; k < 6; k++) { const b = v.length / 3; for (const [a, o] of [[k, -1], [k, 1], [k + 1, 1], [k + 1, -1]]) { const s = M.sample(p.s - 5.5 + a * 11 / 6 + M.len, p.d + o * p.w * 0.8); v.push(s.x, gy(s.x, s.z, s.y) + 0.02, s.z); u.push(a / 3 - 1, o); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3); } g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); const o = new THREE.Mesh(g, mat({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vert: 'varying vec3 vP; varying vec2 vQ; void main(){ vP = position; vQ = uv; gl_Position = projectionMatrix * viewMatrix * vec4(position,1.); }', frag: 'varying vec3 vP; varying vec2 vQ; void main(){ float n = texture2D(uNoise, vP.xz * .06).g, r = length(vQ) + (n - .5) * .9; float a = smoothstep(.95,.7,r); if (a < .01) discard; float h = n * 7. + r * 3. + uTime * .05; vec3 c = .5 + .5 * cos(6.283 * (h + vec3(0.,.33,.67))); vec3 V = normalize(cameraPosition - vP); float fr = .25 + .75 * pow(1. - V.y, 3.); gl_FragColor = vec4(fogIt(c * (neonAt(vP, 2.) * .8 + .05) * fr + envAt(vP, reflect(-V, vec3(0.,1.,0.))) * .5, vP), a * .72); }' })); o.renderOrder = 1; o.frustumCulled = false; this.group.add(o); }
-    for (const b of this.bags.values()) if (b.count) { const g = b.geometry(); g.computeBoundingSphere(); this.group.add(new THREE.Mesh(g, this.mat)); } this.bags = null; scene.add(this.group);
+    for (const b of this.bags.values()) if (b.count) { const g = b.geometry(); g.computeBoundingSphere(); this.group.add(new THREE.Mesh(g, this.mat)); } this.bags = null; this.traps = !track.d.only && track.traps.length ? new TrapView(track, this.group, this.mat) : null; if (track.d.dist) this.finish(track.d.dist); scene.add(this.group);
   }
   mover(m, bag, gy) {
     const M = this.T.main, b = new Bag(), parts = []; b.setKind(); const mk = (bg, r) => { const g = bg.geometry(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r); const o = new THREE.Mesh(g, this.mat); this.group.add(o); return o; };
@@ -62,8 +63,11 @@ export class TrackView {
       parts[0] = mk(b, 3);
     } void gy; return { m, parts, roll: 0 };
   }
-  update(time, spray) {
-    for (const v of this.movers) { const m = v.m, s = moverState(m, time, this.T), o = v.parts[0]; if (m.t === 'cross') { o.visible = s.on; o.position.set(s.x, 0, s.z); o.rotation.y = s.yaw; continue; }
+  // arrivo dell'accelerazione: fascia a scacchi e portale
+  finish(s) { const M = this.T.main, b = new Bag(), p = M.sample(s); b.setKind(); for (let r = 0; r < 4; r++) for (let k = 0; k < 14; k++) { const w = p.w * 2 / 14, q = M.sample(s + r * 0.8, -p.w + (k + 0.5) * w); b.box(q.x, 0.012, q.z, w, 0.012, 0.8, (r + k) % 2 ? 0xf0ece2 : 0x0c0d12, 0.06, q.yaw, 't'); } const L = M.sample(s, p.w + 0.6), Q = M.sample(s, -p.w - 0.6); for (const e of [L, Q]) b.box(e.x, 0, e.z, 0.6, 7.4, 0.6, 0x2a2e36, 0, p.yaw); b.beam([L.x, 7, L.z], [Q.x, 7, Q.z], 0.5, 0x2a2e36); b.setKind(5, 0.2); b.beam([L.x, 7.4, L.z], [Q.x, 7.4, Q.z], 0.2, 0xff2d7a, 6); b.setKind(5, 0.6); b.beam([L.x, 6.6, L.z], [Q.x, 6.6, Q.z], 0.2, 0x19dfff, 6); b.setKind(); const g = b.geometry(); g.computeBoundingSphere(); this.group.add(new THREE.Mesh(g, this.mat)); }
+  update(time, spray, race) {
+    this.traps?.update(time, race, spray);
+    for (const v of this.movers) { const m = v.m, s = moverState(m, time, this.T), o = v.parts[0]; if (v.step) { v.step(s, time, spray, this.onBolt); continue; } if (m.t === 'cross') { o.visible = s.on; o.position.set(s.x, 0, s.z); o.rotation.y = s.yaw; continue; }
       if (m.kind === 'demolizione') { const L = 9.2, a = Math.asin(Math.max(-0.95, Math.min(0.95, s.u / L))), y = 11.2 - Math.cos(a) * L; o.position.set(s.x, y - 0.4, s.z); o.rotation.set(0, m.yaw, 0); const c = v.parts[1]; c.position.set(m.x, 11.2, m.z); c.rotation.set(0, m.yaw, 0, 'YXZ'); c.rotateZ(a); } else { o.position.set(s.x, (m.y || 0) + 1.55, s.z); o.rotation.set(0, m.yaw, 0, 'YXZ'); if (m.kind === 'daruma') o.rotation.set(0, m.yaw + Math.PI, -s.u * 0.32, 'YXZ'); else o.rotateZ(-s.u / 1.55); } }
     if (spray) for (const p of this.T.steam) { const st = steamState(p, time); if (st.on || st.warn) { const q = this.T.main.sample(p.s, p.d), n = st.on ? 2 : Math.random() < 0.3 ? 1 : 0; for (let k = 0; k < n; k++) spray.emit(q.x + (Math.random() - 0.5) * 1.2, (this.T.land ? q.y : 0) + 0.2, q.z + (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 1.6, st.on ? 9 + Math.random() * 5 : 2, (Math.random() - 0.5) * 1.6, st.on ? 0.7 : 0.3, st.on ? 0.75 : 0.5, 0.02); } }
   }

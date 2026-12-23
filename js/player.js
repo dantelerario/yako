@@ -8,22 +8,30 @@ import { vehicle } from './vehicles.js';
 import { ground, landHits, inCity, EDGE, SEA } from './world.js';
 
 export const UP = { engine: [1, 1.10, 1.20, 1.32], tyres: [1, 1.10, 1.20, 1.30], cell: [1, 1.35, 1.7, 2.1] }; // potenziamenti, solo in città
+export const GEARS = [0, 11, 19, 28, 38, 50, 74], CLOSE = [0, 9, 15.5, 22.5, 30, 38.5, 74], RED = 0.74; // fine marcia in m/s: normale e per l'accelerazione; sopra RED si è nel rosso
 const G = 24, GS = 12.5; // gravità dei salti e spinta delle pendenze
 const tyre = (a, B, C) => Math.sin(C * Math.atan(B * a)), sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 export class Vehicle {
   constructor(id = 'kuroi') {
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.up = { engine: 0, tyres: 0, cell: 0 }; this.lights = true; this.id = 0; this.setKind(id); this.clear();
-    this.onHit = () => {}; this.onLand = () => {}; this.onPad = () => {};
+    this.onHit = () => {}; this.onLand = () => {}; this.onPad = () => {}; this.onShift = () => {}; this.manual = this.dry = false;
   }
   setKind(id) { this.S = vehicle(id); this.kind = this.S.id; }
   clear() {
     this.vel.set(0, 0, 0); this.yaw = this.yaw || 0; this.yawV = 0; this.steer = 0; this.speed = 0; this.side = 0; this.boost = 1; this.boosting = false; this.rpm = 0.1; this.gear = 1; this.throttle = 0; this.brake = 0; this.slip = 0; this.drift = 0;
-    this.pitch = 0; this.roll = 0; this.heave = 0; this.heaveV = 0; this.wheelA = 0; this.y = 0; this.gy = 0; this.vy = 0; this.curb = 0; this.air = 0; this.hit = 0; this.reverse = false; this.padT = 0; this.wet = 0; this.st = { i: -1 }; this.stF = { i: -1 }; this.stR = { i: -1 }; this.W = null; this.spin = 0; this.near = 0; this.mu = 1; this.load = 1; this.ax = this.latA = this.slope = this.bank = this.lp = this.lpV = this.lr = this.lrV = this.sr = this.shift = 0; this.city = true; this.land = null;
+    this.pitch = 0; this.roll = 0; this.heave = 0; this.heaveV = 0; this.wheelA = 0; this.y = 0; this.gy = 0; this.vy = 0; this.curb = 0; this.air = 0; this.hit = 0; this.reverse = false; this.padT = 0; this.wet = 0; this.st = { i: -1 }; this.stF = { i: -1 }; this.stR = { i: -1 }; this.W = null; this.spin = 0; this.near = 0; this.mu = 1; this.load = 1; this.ax = this.latA = this.slope = this.bank = this.lp = this.lpV = this.lr = this.lrV = this.sr = this.shift = 0; this.kick = this.force = this.r01 = this.cool = this.draft = this.cleanT = this.fed = this.blastT = this.limT = 0; this.want = false; this.mg = 1; this.boost = this.dry ? 0 : 0.6; this.city = true; this.land = null;
   }
   place(x, z, yaw, y = 0) { this.clear(); this.pos.set(x, 0, z); this.yaw = yaw; this.gy = y; this.y = y; this.city = inCity(x, z, 3) && y < 0.5; this.curb = !this.city || onRoad(x, z) ? 0 : 0.15; }
   get h() { return this.y + this.curb; } // quota delle ruote
 
+  // cambiata chiesta da chi guida: nel rosso è perfetta e carica il turbo, prima fa solo perdere spinta
+  change() {
+    if (this.cool > 0 || this.gear > 5 || this.air > 0.05 || this.speed < 3) return; this.cool = 0.3; const r = this.r01, late = this.manual && this.limT > 0.18, ok = r > (this.manual ? 0.64 : RED) && !late; this.limT = 0;
+    if (this.manual) { this.mg = Math.min(6, this.gear + 1); this.shift = ok ? 0 : late ? 0.12 : 0.14 + (0.64 - r) * 0.8; } else if (ok) { this.force = this.gear + 1; this.shift = 0; } else this.shift = 0.28;
+    if (ok) { this.kick = 0.45; this.gain(0.10, 'marcia'); } this.onShift(ok ? 1 : late ? 0 : -1);
+  }
+  gain(k, why) { if (this.dry) return; this.boost = Math.min(1, this.boost + k); this.src = why; this.fed = 0.9; }
   // R: null in città, altrimenti { track, time } in gara
   step(dt, inp, R = null) {
     const S = this.S, city = !R, eng = city ? UP.engine[this.up.engine] : 1, tyr = city ? UP.tyres[this.up.tyres] : 1, cell = (city ? UP.cell[this.up.cell] : 1) * S.t, hand = !!inp.hand;
@@ -34,10 +42,14 @@ export class Vehicle {
     const beta = vf > 3 ? Math.atan2(vl, Math.max(sp, 3)) : 0, lock = Math.min(0.60, L * grip / Math.max(sp * sp, 9) + 0.115) * S.s, back = clamp(beta, -0.8, 0.8) * (hand ? 0.12 : 0.74) * sm((Math.abs(beta) - 0.07) / 0.25);
     const aim = clamp(inp.steer * lock + back, -0.72, 0.72); this.steer = damp(this.steer, aim, (Math.abs(aim) > Math.abs(this.steer) ? 9.5 : 14) * S.s, dt);
     // ---- motore, turbo, freni
-    this.boosting = inp.boost && thr > 0.1 && this.boost > 0.02 && vf > 3 && !fly; this.boost = clamp(this.boost + (this.boosting ? -dt * 0.30 / cell : dt * 0.062 * (1 + this.drift)), 0, 1);
-    const pad = this.padT > 0, top = vmax * (this.boosting ? 1.26 : 1) * (pad ? 1.24 : 1); this.padT = Math.max(0, this.padT - dt); this.wet = Math.max(0, this.wet - dt); this.shift = Math.max(0, this.shift - dt);
+    this.boosting = inp.boost && thr > 0.1 && this.boost > 0.02 && vf > 3 && !fly; this.cool = Math.max(0, this.cool - dt); this.kick = Math.max(0, this.kick - dt); this.fed = Math.max(0, this.fed - dt); this.blastT = Math.max(0, this.blastT - dt); if (this.want) { this.want = false; this.change(); }
+    // il turbo si guadagna: scia, derapate, guida pulita, cambiate a tempo
+    this.cleanT = this.hit > 0.15 || this.mu < 0.75 ? 0 : this.cleanT + dt; const clean = this.cleanT > 2.5 && sp > vmax * 0.62 ? 1 : 0; if (this.fed <= 0) this.src = this.boosting ? '' : this.draft > 0.25 ? 'scia' : this.drift > 0.3 ? 'drift' : clean ? 'pulito' : '';
+    this.boost = this.dry ? 0 : clamp(this.boost + (this.boosting ? -dt * 0.30 / cell : dt * (0.012 + 0.030 * clean + 0.17 * this.draft + 0.15 * this.drift)), 0, 1);
+    const pad = this.padT > 0, top = vmax * (this.boosting ? 1.26 : 1) * (pad ? 1.24 : 1) * (1 + 0.035 * this.draft), choke = this.manual && vf > CLOSE[this.gear] - 0.25; this.padT = Math.max(0, this.padT - dt); this.wet = Math.max(0, this.wet - dt); this.shift = Math.max(0, this.shift - dt);
     let fx = 0, stop = 0, drag = 0; if (!fly) {
-      if (thr > 0) fx = vf < -0.5 ? 18 * thr : thr * (S.a * eng * (this.shift > 0 ? 0.35 : 0.95 + 0.12 * Math.sin(clamp(this.rpm, 0.2, 1) * 2.6)) + (this.boosting ? 7 : 0) + (pad ? 22 : 0)) * Math.max(0, 1 - Math.pow(Math.max(vf, 0) / top, 2.2)) * (mu < 0.8 ? 0.55 + 0.5 * mu : 1);
+      if (thr > 0) fx = vf < -0.5 ? 18 * thr : thr * (S.a * eng * (this.shift > 0 ? 0.35 : 0.95 + 0.12 * Math.sin(clamp(this.rpm, 0.2, 1) * 2.6)) + (this.boosting ? 7 : 0) + (pad ? 22 : 0) + (this.kick > 0 ? 6 : 0)) * Math.max(0, 1 - Math.pow(Math.max(vf, 0) / top, 2.2)) * (mu < 0.8 ? 0.55 + 0.5 * mu : 1);
+      this.limT = choke ? this.limT + dt : Math.max(0, this.limT - dt * 0.25); if (choke) { fx = 0; drag += 1.2; }
       if (brk > 0) { if (vf > 0.6) stop = 19.5 * brk * lerp(1, tyr, 0.5) * lerp(0.35, 1, mu); else if (vf > -12) fx = -8 * brk; }
       if (!thr && !brk) drag += Math.min(1.5 + sp * 0.045, sp / dt * 0.5); if (vf > top) drag += (vf - top) * 1.3; if (hand) drag += Math.min(5, sp / dt * 0.5); if (wet < 1) drag += sp * 0.10; if (this.mu < 0.75) drag += sp * 0.07;
     }
@@ -58,7 +70,8 @@ export class Vehicle {
     this.slip = fly || sp < 5 ? 0 : clamp((Math.abs(this.side) - 1.6 - sp * 0.055) / 5, 0, 1); this.drift = this.slip > 0.12 && Math.abs(this.speed) > 8 ? Math.min(1, this.drift + dt * 2) : Math.max(0, this.drift - dt * 3);
     this.throttle = damp(this.throttle, thr, 8, dt); this.brake = brk > 0 && vf > 0.5 ? brk : hand ? 0.7 : 0; this.latA = damp(this.latA, fly ? 0 : side, 9, dt);
     this.vertical(dt, R ? this.onRace(dt, R) : this.free(dt));
-    const g = [0, 11, 19, 28, 38, 50, 74], v = Math.abs(this.speed); let Q = 1; while (Q < 6 && v > g[Q] + (Q < this.gear ? -0.8 : 0)) Q++; if (Q > this.gear && thr > 0.5) this.shift = 0.11; this.gear = Q; const r = (v - g[Q - 1] * 0.62) / (g[Q] - g[Q - 1] * 0.62); this.rpm = damp(this.rpm, clamp(0.14 + r * 0.8 + (thr ? 0.05 : 0) + (fly ? 0.25 : 0), 0.12, 1), 9, dt); this.hit = Math.max(0, this.hit - dt * 2);
+    const g = this.manual ? CLOSE : GEARS, v = Math.abs(this.speed); let Q = 1; if (this.manual) { while (this.mg > 1 && v < g[this.mg - 1] * 0.55) this.mg--; Q = this.mg; } else { while (Q < 6 && v > g[Q] + (Q < this.gear ? -0.8 : 0)) Q++; if (this.force) { if (Q >= this.force || v < g[this.force - 1] * 0.7) this.force = 0; else Q = this.force; } if (Q > this.gear && thr > 0.5 && !this.kick) this.shift = 0.11; }
+    this.gear = Q; const r = this.r01 = (v - g[Q - 1] * 0.62) / (g[Q] - g[Q - 1] * 0.62); this.red = r > (this.manual ? 0.64 : RED) && Q < 6 && thr > 0.4 && !fly && this.cool <= 0 && vf > 3; this.rpm = damp(this.rpm, clamp(0.14 + r * 0.8 + (thr ? 0.05 : 0) + (fly ? 0.25 : 0), 0.12, 1), 9, dt); this.hit = Math.max(0, this.hit - dt * 2);
   }
   // salti, atterraggi e sospensioni: la cassa è appesa a molle e smorzatori su beccheggio, rollio e altezza
   vertical(dt, gy) {
@@ -90,14 +103,19 @@ export class Vehicle {
     for (const [st, o] of [[this.stF, L], [this.stR, -L]]) { const w = T.where(this.pos.x + s * o, this.pos.z + c * o, st), lim = r - w.in; if (lim > 0 && lim < 5 && (w.d > 0 ? w.r.wl : w.r.wr)[w.i] && this.y > T.height(w) - 2.5) { const e = -Math.sign(w.d), nx = w.r.tz[w.i] * e, nz = -w.r.tx[w.i] * e; this.push(nx, nz, Math.min(lim, 1.2), o, 'wall'); } }
     const W = this.W = T.where(this.pos.x, this.pos.z, this.st), low = this.y - this.gy < 0.5;
     if (low && !W.cut) {
-      for (const p of T.pads) { const e = T.main.closedDelta(W.s, p.s); if (Math.abs(e) < 2.6 && Math.abs(W.d - p.d) < 2.3 && this.padT < 0.35) { if (this.padT <= 0) { this.onPad(); this.boost = Math.min(1, this.boost + 0.12); } this.padT = 0.75; } }
+      for (const p of T.pads) { const e = T.main.closedDelta(W.s, p.s); if (Math.abs(e) < 2.6 && Math.abs(W.d - p.d) < 2.3 && this.padT < 0.35) { if (this.padT <= 0) { this.onPad(); this.gain(0.16, 'pedana'); } this.padT = 0.75; } }
       for (const p of T.puddles) { const e = T.main.closedDelta(W.s, p.s); if (Math.abs(e) < 5.5 && Math.abs(W.d - p.d) < p.w * 0.8) this.wet = 0.22; }
       for (const p of T.steam) { const st = steamState(p, R.time); if (st.on && Math.abs(T.main.closedDelta(W.s, p.s)) < 2 && Math.abs(W.d - p.d) < 2) { this.vy = Math.max(this.vy, 7.6); this.y += 0.06; this.air = Math.max(this.air, 0.06); this.yawV += (this.pos.x * 7 % 1 - 0.5) * 0.5; this.onPad('steam'); } }
     }
-    for (const m of T.movers) this.strike(moverState(m, R.time, T), dt);
+    for (const m of R.calm ? [] : T.movers) { const a = moverState(m, R.time, T); if (a.storm) this.whirl(a, dt); else if (a.bolt) { if (a.on) this.boom(a); } else this.strike(a); }
+    for (const b of R.bodies || []) { if (b.slick) { if (low && Math.abs(T.main.closedDelta(W.s, b.s)) < b.L) this.wet = 0.2; } else if (b.geyser) { if (low && this.blastT <= 0 && Math.hypot(this.pos.x - b.x, this.pos.z - b.z) < b.R) { this.blastT = 1.2; this.vy = Math.max(this.vy, 8.2); this.y += 0.06; this.air = Math.max(this.air, 0.06); this.vel.multiplyScalar(0.72); this.yawV += this.pos.x * 7 % 1 > 0.5 ? 1.2 : -1.2; this.spin = 0.5; this.hit = 0.6; this.onHit(6, 'lava'); } } else if (b.blast) this.boom(b); else this.strike(b); }
     if (W.in < -0.2) return this.offroad(dt); // fuori dai bordi aperti si finisce sul terreno
     const y = T.height(W), f = T.height(T.where(this.pos.x + s * L, this.pos.z + c * L, this.stF)), q = T.height(T.where(this.pos.x - s * L, this.pos.z - c * L, this.stR)); this.slope = damp(this.slope, clamp((f - q) / (2 * L), -0.9, 0.9), 30, dt); this.bank = damp(this.bank, 0, 20, dt); this.mu = W.cut && T.land ? 0.8 : T.d.grip || 1; return y;
   }
+  // scoppio: spinge via e in alto chi è vicino
+  boom(b) { if (this.blastT > 0 || Math.abs(this.y - b.y) > 5) return; const ex = this.pos.x - b.x, ez = this.pos.z - b.z, d = Math.hypot(ex, ez); if (d > b.R) return; const k = 1 - 0.65 * d / b.R, P = (b.pow || 10) * k / Math.sqrt(Math.max(0.8, this.S.m)), nx = d > 0.3 ? ex / d : 0, nz = d > 0.3 ? ez / d : 0; this.blastT = 1; this.vel.x = this.vel.x * (1 - 0.35 * k) + nx * P; this.vel.z = this.vel.z * (1 - 0.35 * k) + nz * P; this.vy = Math.max(this.vy, 3 + 5 * k); this.y += 0.06; this.air = Math.max(this.air, 0.06); this.spin = 0.8; this.yawV += (nx * Math.cos(this.yaw) - nz * Math.sin(this.yaw) >= 0 ? 1 : -1) * 2.6 * k; this.hit = 0.8; this.onHit(5 + 7 * k, 'boom', nx, nz); }
+  // tornado: risucchia da lontano, solleva chi ci finisce dentro
+  whirl(m, dt) { const ex = m.x - this.pos.x, ez = m.z - this.pos.z, d = Math.hypot(ex, ez); if (d > m.R || Math.abs(this.y - m.y) > 14) return; const k = (1 - d / m.R) / Math.sqrt(Math.max(0.8, this.S.m)), nx = ex / Math.max(d, 0.5), nz = ez / Math.max(d, 0.5); this.vel.x += (nx * 11 + nz * 17) * k * dt; this.vel.z += (nz * 11 - nx * 17) * k * dt; if (d < 3.2 && this.blastT <= 0) { this.blastT = 2; this.vy = Math.max(this.vy, 10.5 / Math.sqrt(Math.max(0.9, this.S.m))); this.y += 0.06; this.air = Math.max(this.air, 0.06); this.vel.multiplyScalar(0.6); this.spin = 1.1; this.yawV += 3.4; this.hit = 0.7; this.onHit(6, 'storm'); } }
   strike(m) {
     if (!m.on || this.y > (m.y || 0) + (m.h || 3)) return; const dx = this.pos.x - m.x, dz = this.pos.z - m.z; if (Math.abs(dx) + Math.abs(dz) > m.R + 6) return; const s = Math.sin(this.yaw), c = Math.cos(this.yaw);
     for (const o of [this.S.hl - 0.8, 0, -(this.S.hl - 0.8)]) {
@@ -125,6 +143,9 @@ export class Vehicle {
   }
 }
 
+// scia: quanto si è riparati da un'auto davanti, da 0 a 1
+export function draftOf(v, x, z, yaw, sp) { if (v.speed < 16 || sp < 12) return 0; const s = Math.sin(v.yaw), c = Math.cos(v.yaw), ex = x - v.pos.x, ez = z - v.pos.z, f = ex * s + ez * c; if (f < 3.5 || f > 26) return 0; const l = Math.abs(ex * c - ez * s); if (l > 2.4 || Math.cos(yaw - v.yaw) < 0.8) return 0; return clamp((26 - f) / 14, 0, 1) * clamp((2.4 - l) / 1.2, 0, 1); }
+
 // Urto fra due auto. Chi è "remoto" (altro giocatore in rete) non viene spostato: ci pensa il suo computer.
 export function bump(a, b) {
   const dx = a.pos.x - b.pos.x, dz = a.pos.z - b.pos.z, D = Math.hypot(dx, dz); if (D > a.S.hl + b.S.hl + 0.4 || Math.abs(a.y - b.y) > 1.15) return 0;
@@ -139,9 +160,13 @@ export function bump(a, b) {
 
 // ---- ostacoli mobili: posizione calcolata dal tempo di gara, quindi uguale per tutti in rete
 export function steamState(p, t) { const q = ((t + (p.off || 0)) % 3.4 + 3.4) % 3.4; return { on: q < 0.75, q, warn: q > 2.7 }; }
+// mezzi che tagliano la strada: velocità, mezza lunghezza, mezza larghezza, quanto lontano partono, altezza
+const CROSS = { treno: [19, 21, 1.45, 72, 3.4], camion: [15, 3.3, 1.15, 72, 3.4], carrello: [21, 4.6, 0.8, 24, 1.7] };
 export function moverState(m, t, T) {
   const lx = Math.cos(m.yaw), lz = -Math.sin(m.yaw);
-  if (m.t === 'cross') { const V = m.kind === 'treno' ? 19 : 15, hl = m.kind === 'treno' ? 21 : 3.3, q = ((t + (m.off || 0)) % m.every + m.every) % m.every, u = -72 - hl + V * q, on = u < 72 + hl; return { on, x: m.x + lx * u, z: m.z + lz * u, yaw: m.yaw + Math.PI / 2, hl, hw: m.kind === 'treno' ? 1.45 : 1.15, vx: lx * V, vz: lz * V, R: hl + 2, u, V, eta: (-hl - m.w - u) / V, clear: (hl + m.w - u) / V, h: 3.4 }; }
+  if (m.t === 'cross') { const [V, hl, hw, span, h] = CROSS[m.kind], q = ((t + (m.off || 0)) % m.every + m.every) % m.every, u = -span - hl + V * q, on = u < span + hl; return { on, x: m.x + lx * u, z: m.z + lz * u, y: T.land ? m.y : 0, yaw: m.yaw + Math.PI / 2, hl, hw, vx: lx * V, vz: lz * V, R: hl + 2, u, V, eta: (-hl - m.w - u) / V, clear: (hl + m.w - u) / V, h }; }
+  if (m.t === 'storm') { const a = (t + (m.off || 0)) / m.every * 6.2832, es = Math.sin(a) * m.amp, u = Math.sin(a * 2.3 + 1) * m.w * 0.62, p = T.main.sample(m.s + es + T.len, u); return { on: true, storm: true, x: p.x, z: p.z, y: T.land ? p.y : 0, R: 12, u, es }; }
+  if (m.t === 'bolt') { const c = t + (m.off || 0) + 100, n = Math.floor(c / m.every), q = c - n * m.every, f = v => v - Math.floor(v), h = f(Math.sin(n * 12.9898 + m.s) * 43758.5453), u = (h * 2 - 1) * (m.w - 1.5), p = T.main.sample(m.s + (f(h * 7.13) * 2 - 1) * 10 + T.len, u); return { bolt: true, warn: q > 1 && q < 2.5, q, on: q >= 2.5 && q < 2.6, x: p.x, z: p.z, y: T.land ? p.y : 0, R: 4.4, pow: 9, u }; }
   const r = m.kind === 'demolizione' ? 1.35 : 1.55, A = m.w - (m.kind === 'demolizione' ? -0.6 : r), w = 6.2832 / m.every, ph = (t + (m.off || 0)) * w, u = Math.sin(ph) * A, du = Math.cos(ph) * A * w; return { on: true, x: m.x + lx * u, z: m.z + lz * u, r, vx: lx * du, vz: lz * du, u, A, ph, R: r, h: 3.2, y: m.y || 0 };
 }
 export { wrapAngle };

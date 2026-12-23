@@ -3,7 +3,7 @@
 const HOLD = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', Space: 'hand', ShiftLeft: 'boost', ShiftRight: 'boost', KeyB: 'back' };
 // due giocatori sulla stessa tastiera
 const DUO = { KeyW: '0up', KeyS: '0down', KeyA: '0left', KeyD: '0right', Space: '0hand', ShiftLeft: '0boost', ArrowUp: '1up', ArrowDown: '1down', ArrowLeft: '1left', ArrowRight: '1right', ShiftRight: '1hand', Enter: '1boost', NumpadEnter: '1boost' };
-const PRESS = { KeyC: 'camera', KeyH: 'horn', KeyR: 'radio', KeyT: 'auto', KeyP: 'pause', Escape: 'pause', KeyM: 'zoom', KeyI: 'hud', KeyK: 'reset', KeyX: 'drop', KeyL: 'lights', KeyV: 'cine', Backspace: 'reset2', Comma: 'camera2' };
+const PRESS = { KeyC: 'camera', KeyH: 'horn', KeyR: 'radio', KeyT: 'auto', KeyP: 'pause', Escape: 'pause', KeyM: 'zoom', KeyI: 'hud', KeyK: 'reset', KeyX: 'drop', KeyL: 'lights', KeyV: 'cine', KeyE: 'shift', KeyQ: 'act', KeyF: 'act', Backspace: 'reset2', Comma: 'camera2', Slash: 'shift2', Period: 'act2' };
 
 export class Input {
   constructor() {
@@ -21,7 +21,7 @@ export class Input {
   read(who = 0, duo = false) {
     this.duo = duo; const h = this.h, t = this.t, K = k => !!h[who + k], o = duo ? { steer: (K('left') ? 1 : 0) - (K('right') ? 1 : 0), throttle: K('up') ? 1 : 0, brake: K('down') ? 1 : 0, hand: K('hand'), boost: K('boost'), back: false } : { steer: (h.left ? 1 : 0) - (h.right ? 1 : 0) || t.steer, throttle: h.up ? 1 : t.throttle, brake: h.down ? 1 : t.brake, hand: !!h.hand || t.hand, boost: !!h.boost || t.boost, back: !!h.back };
     let g = null; try { const l = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected && p.axes.length >= 2); g = !duo ? l[0] : l.length > 1 ? l[who] : who === 1 ? l[0] : null; } catch { /* gamepad non consentito in questa cornice */ }
-    if (g) { const b = i => g.buttons[i]?.value || 0, x = g.axes[0], dz = Math.abs(x) < 0.12 ? 0 : (x - Math.sign(x) * 0.12) / 0.88; if (dz) o.steer = -Math.sign(dz) * Math.pow(Math.abs(dz), 1.5); o.throttle = Math.max(o.throttle, b(7)); o.brake = Math.max(o.brake, b(6)); o.hand ||= b(0) > 0.5; o.boost ||= b(2) > 0.5 || b(5) > 0.5; o.back ||= b(11) > 0.5; const P = this.pad[who] ||= []; if (!who && Math.abs(g.axes[2] || 0) > 0.2) { this.orbit.x -= g.axes[2] * 0.045; this.orbit.idle = 0; } const map = { 3: 'camera', 1: 'horn', 4: 'radio', 9: 'pause', 8: 'reset' }; for (const k in map) { const on = b(k) > 0.5; if (on && !P[k]) this.on(map[k], who); P[k] = on; } }
+    if (g) { const b = i => g.buttons[i]?.value || 0, x = g.axes[0], dz = Math.abs(x) < 0.12 ? 0 : (x - Math.sign(x) * 0.12) / 0.88; if (dz) o.steer = -Math.sign(dz) * Math.pow(Math.abs(dz), 1.5); o.throttle = Math.max(o.throttle, b(7)); o.brake = Math.max(o.brake, b(6)); o.hand ||= b(0) > 0.5; o.boost ||= b(2) > 0.5 || b(5) > 0.5; o.back ||= b(11) > 0.5; const P = this.pad[who] ||= []; if (!who && Math.abs(g.axes[2] || 0) > 0.2) { this.orbit.x -= g.axes[2] * 0.045; this.orbit.idle = 0; } const map = { 3: 'camera', 1: 'act', 4: 'shift', 9: 'pause', 8: 'reset', 12: 'radio', 13: 'horn' }; for (const k in map) { const on = b(k) > 0.5; if (on && !P[k]) this.on(map[k], who); P[k] = on; } }
     return o;
   }
 }
