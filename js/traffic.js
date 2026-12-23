@@ -1,0 +1,116 @@
+// Traffico: corsie a sinistra, semafori, svolte, distanza di sicurezza, clacson, urti.
+
+import * as THREE from 'three';
+import { rng, clamp, damp, signalState, wrapAngle, lerp } from './config.js';
+import { roads, node, nodes, laneOffset, N, bounds, onRoad } from './layout.js';
+import { TYPES, carInstances, carLights } from './cars.js';
+
+const R = rng(7331), tot = TYPES.reduce((a, t) => a + t.weight, 0);
+const pickType = () => { let r = R() * tot; for (let i = 0; i < TYPES.length; i++) { r -= TYPES[i].weight; if (r <= 0) return i; } return 0; };
+// direzione di marcia -> quota laterale (sinistra)
+const laneCoord = (axis, dir, road, lane) => { const o = laneOffset(road, lane); return road.c + (axis === 1 ? dir : -dir) * o; };
+const yawOf = (axis, dir) => axis === 1 ? (dir > 0 ? 0 : Math.PI) : (dir > 0 ? Math.PI / 2 : -Math.PI / 2);
+const HEAD = [[0, 1], [0, -1], [1, 1], [1, -1]];
+
+export class Agent { // un veicolo che segue il grafo stradale; usato anche dal pilota automatico
+  constructor() { this.x = this.z = 0; this.yaw = 0; this.v = 0; this.stuck = 0; this.free = 0; this.vx = this.vz = this.w = 0; this.brake = 0; this.blink = 0; this.honk = 0; this.cruise = 11; this.hold = 0; this.busy = null; this.L = 4.6; this.W = 1.8; }
+  onLane(axis, road, dir, lane, s) { this.axis = axis; this.road = road; this.dir = dir; this.lane = Math.min(lane, road.lanes - 1); this.s = s; this.mode = 'lane'; this.next = null; this.sync(); this.yaw = yawOf(axis, dir); }
+  sync() { const q = laneCoord(this.axis, this.dir, this.road, this.lane); if (this.axis === 0) { this.x = this.s; this.z = q; } else { this.x = q; this.z = this.s; } }
+  ahead() { // prossimo incrocio lungo la corsia e distanza dalla linea d'arresto
+    const cross = roads[1 - this.axis]; let best = null; for (const r of cross) { const d = (r.c - this.s) * this.dir; if (d > r.hw - 2 && (!best || d < best.d)) best = { d, r }; } if (!best) return null;
+    return { n: this.axis === 0 ? node(best.r.i, this.road.i) : node(this.road.i, best.r.i), stop: best.d - best.r.hw - 6.6 - this.L / 2, enter: best.d - best.r.hw, cross: best.r };
+  }
+  options(n) { const o = []; for (const [ax, dir] of HEAD) { const m = ax === 0 ? node(n.i + dir, n.j) : node(n.i, n.j + dir); if (!m || (ax === this.axis && dir === -this.dir)) continue; const d = wrapAngle(yawOf(ax, dir) - yawOf(this.axis, this.dir)); o.push({ ax, dir, turn: Math.abs(d) < 0.1 ? 0 : d > 0 ? 1 : -1 }); } return o; }
+  begin(n, o) { // imbocca l'incrocio con una curva di Bézier
+    const road = roads[o.ax][o.ax === 0 ? n.j : n.i], lane = o.turn === 0 ? Math.min(this.lane, road.lanes - 1) : o.turn > 0 ? road.lanes - 1 : 0, q = laneCoord(o.ax, o.dir, road, lane), cr = roads[1 - o.ax][o.ax === 0 ? n.i : n.j], out = cr.c + o.dir * (cr.hw + 1);
+    const b = o.ax === 0 ? { x: out, z: q } : { x: q, z: out }, a = { x: this.x, z: this.z };
+    const c = this.axis === o.ax ? { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 } : this.axis === 0 ? { x: b.x, z: a.z } : { x: a.x, z: b.z };
+    let len = 0, px = a.x, pz = a.z; for (let k = 1; k <= 12; k++) { const t = k / 12, u = 1 - t, x = u * u * a.x + 2 * u * t * c.x + t * t * b.x, z = u * u * a.z + 2 * u * t * c.z + t * t * b.z; len += Math.hypot(x - px, z - pz); px = x; pz = z; }
+    this.mode = 'turn'; return this.bz = { a, b, c, len, t: 0, ax: o.ax, dir: o.dir, road, lane, turn: o.turn };
+  }
+  move(dt) {
+    if (this.mode === 'turn') { const B = this.bz; B.t += this.v * dt / B.len; const t = Math.min(1, B.t), u = 1 - t; this.x = u * u * B.a.x + 2 * u * t * B.c.x + t * t * B.b.x; this.z = u * u * B.a.z + 2 * u * t * B.c.z + t * t * B.b.z; const dx = u * (B.c.x - B.a.x) + t * (B.b.x - B.c.x), dz = u * (B.c.z - B.a.z) + t * (B.b.z - B.c.z); this.yaw = Math.atan2(dx, dz); if (B.t >= 1) { this.onLane(B.ax, B.road, B.dir, B.lane, B.ax === 0 ? B.b.x : B.b.z); this.blink = 0; } }
+    else { this.s += this.dir * this.v * dt; this.sync(); const y = yawOf(this.axis, this.dir); this.yaw += wrapAngle(y - this.yaw) * Math.min(1, dt * 6); }
+  }
+  // decide accelerazione e svolte; gap = spazio libero davanti
+  think(dt, time, gap, choose, oncoming) {
+    let target = this.cruise, stopAt = 1e9; this.wantTurn = 0;
+    if (this.mode === 'lane') {
+      const A = this.ahead();
+      if (A && A.n) {
+        if (!this.next || this.next.n !== A.n) { const op = this.options(A.n); this.next = { n: A.n, o: choose(op, A.n, this) }; }
+        const o = this.next.o; if (A.enter < 38 && o.turn) { this.blink = o.turn; }
+        const st = signalState(this.axis, A.n.phase, time);
+        if (A.stop > -2.5 && (st === 2 || (st === 1 && A.stop > this.v * this.v / 11))) stopAt = Math.max(0, A.stop);
+        if (o.turn && A.enter < 24) target = Math.min(target, 5.4 + A.enter * 0.25);
+        if (A.enter < 0.6 + this.v * dt) { if (o.turn < 0 && oncoming(this)) { const op = this.options(A.n).filter(q => q.turn >= 0); if (op.length) this.next.o = op.find(q => q.turn === 0) || op[0]; } const B = this.begin(A.n, this.next.o); if (this.busy && this.busy(this, B.b) && this.hold < 5) { this.mode = 'lane'; this.bz = null; this.hold += dt; this.v = 0; this.brake = 1; return { room: 0, stopAt: 0 }; } this.hold = 0; this.next = null; }
+      }
+    } else if (this.bz.turn) target = Math.min(target, 6.2);
+    const room = Math.min(gap - 2.2, stopAt); let a = 2.6 * (1 - Math.pow(this.v / Math.max(target, 0.1), 4)); if (this.v > target) a = Math.max(-3.2, (target - this.v) * 1.6);
+    if (room < 60) { const need = this.v * this.v / (2 * Math.max(room, 0.15)); if (need > 1.5 || room < 1) a = Math.min(a, -Math.min(9, need * 1.12)); else a = Math.min(a, 1.2 * (room / 12)); if (room < 0.4) a = -9; }
+    this.v = Math.max(0, this.v + a * dt); this.brake = damp(this.brake, a < -0.8 || (this.v < 0.3 && room < 6) ? 1 : 0, 14, dt); return { room, stopAt };
+  }
+}
+
+export class Traffic {
+  constructor(scene, material, quality) {
+    this.max = quality.cars; this.cars = []; this.meshes = TYPES.map(t => { const m = carInstances(t.geo, material, this.max); scene.add(m); return m; }); this.lights = carLights(this.max + 1); scene.add(this.lights.pools, this.lights.glare); this.acc = 0; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.onHonk = () => {}; this.onCrash = () => {}; this.onNear = () => {}; this.radius = 240;
+    for (let i = 0; i < this.max; i++) { const c = new Agent(); c.busy = (me, b) => this.cars.some(o => o !== me && o.ok && (Math.abs(o.x - b.x) + Math.abs(o.z - b.z) < me.L / 2 + o.L / 2 + 1.5 && o.v < 4 || (o.mode === 'turn' && Math.abs(o.bz.b.x - b.x) + Math.abs(o.bz.b.z - b.z) < 1.5))); this.dress(c); this.cars.push(c); }
+  }
+  dress(c) { c.type = pickType(); const t = TYPES[c.type]; c.L = t.L; c.W = t.W; c.paint = R.pick(t.paints).map(v => v * R.range(0.85, 1.15)); c.seed = R(); c.near = 0; }
+  spawn(c, px, pz, near) {
+    for (let k = 0; k < 24; k++) {
+      const axis = R.chance(0.5) ? 0 : 1, road = R.pick(roads[axis]); if (!road.avenue && R.chance(0.25)) continue; const off = Math.abs(road.c - (axis === 0 ? pz : px)); if (off > this.radius) continue;
+      const lo = axis === 0 ? bounds.x0 : bounds.z0, hi = axis === 0 ? bounds.x1 : bounds.z1, along = Math.sqrt(this.radius ** 2 - off ** 2), P = axis === 0 ? px : pz; const s = clamp(P + R.range(-along, along), lo + 14, hi - 14), x = axis === 0 ? s : road.c, z = axis === 0 ? road.c : s, d = Math.hypot(x - px, z - pz);
+      if (!near && d < this.radius * 0.72) continue; if (near && d < 26) continue; const cr = roads[1 - axis].some(r => Math.abs(r.c - s) < r.hw + 9); if (cr) continue;
+      const dir = R.chance(0.5) ? 1 : -1; c.onLane(axis, road, dir, R.int(0, road.lanes - 1), s); if (this.cars.some(o => o !== c && o.road && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 11)) continue;
+      c.cruise = (road.avenue ? 13.5 : 10) * R.range(0.82, 1.16); c.v = c.cruise * 0.8; c.stuck = c.free = c.blink = 0; c.ok = true; c.y = 0; return true;
+    } c.ok = false; c.x = 9999; c.z = 9999; return false;
+  }
+  populate(px, pz) { for (const c of this.cars) { this.dress(c); c.road = null; } for (const c of this.cars) this.spawn(c, px, pz, true); }
+
+  update(dt, time, player, hidden) {
+    const px = player.pos.x, pz = player.pos.z, ps = Math.sin(player.yaw), pc = Math.cos(player.yaw), cars = this.cars;
+    for (const c of cars) {
+      const dx = c.x - px, dz = c.z - pz, D = Math.hypot(dx, dz); if (!c.ok || D > this.radius * 1.12) { this.dress(c); if (!this.spawn(c, px, pz, false)) continue; }
+      if (c.free > 0) { // dopo un urto scivola, poi si riallinea
+        c.free -= dt; const f = Math.exp(-2.6 * dt); c.vx *= f; c.vz *= f; c.w *= Math.exp(-3 * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.w * dt; c.v = 0; c.brake = 1; c.haz = 1;
+        for (const o of cars) if (o !== c && Math.abs(o.x - c.x) < 3 && Math.abs(o.z - c.z) < 3) { const ex = o.x - c.x, ez = o.z - c.z, d = Math.hypot(ex, ez) || 1; if (d < 2.3 && Math.hypot(c.vx, c.vz) > 2) { o.free = 1.5; o.vx += c.vx * 0.5; o.vz += c.vz * 0.5; c.vx *= 0.5; c.vz *= 0.5; } }
+        if (c.free <= 0) { c.back = { x: c.x, z: c.z, yaw: c.yaw, t: 0 }; if (c.mode === 'lane') c.s = clamp(c.axis === 0 ? c.x : c.z, c.axis === 0 ? bounds.x0 + 4 : bounds.z0 + 4, c.axis === 0 ? bounds.x1 - 4 : bounds.z1 - 4); c.v = 0; }
+        continue;
+      }
+      c.haz = 0;
+      const s = Math.sin(c.yaw), k = Math.cos(c.yaw); let gap = 200, byPlayer = false;
+      const probe = (ox, oz, half, wide, ov) => { const f = ox * s + oz * k; if (f < 0.5 || f > 55) return 1e9; const l = Math.abs(ox * k - oz * s); return l < wide ? f - half - c.L / 2 : 1e9; };
+      for (const o of cars) { if (o === c || !o.ok) continue; const ex = o.x - c.x, ez = o.z - c.z; if (ex * ex + ez * ez > 3000) continue; const dy = Math.abs(wrapAngle(o.yaw - c.yaw)); if (c.ghost > 0 && o.v < 1) continue; if (dy > 2.4 && o.mode === 'lane' && c.mode === 'lane') continue; const g = probe(ex, ez, o.L / 2 * Math.abs(Math.cos(dy)) + o.W / 2 * Math.abs(Math.sin(dy)), 1.35 + 0.35 * Math.abs(Math.sin(dy)) * 2); if (g < gap) gap = g; }
+      if (!hidden) { const ex = px - c.x, ez = pz - c.z; if (ex * ex + ez * ez < 3000) { const g = probe(ex, ez, 2.2, 1.75); if (g < gap) { gap = g; byPlayer = true; } } }
+      c.ghost = Math.max(0, (c.ghost || 0) - dt);
+      const r = c.think(dt, time, gap, op => { const w = op.map(o => o.turn === 0 ? 5 : o.turn > 0 ? 2 : 1.3); let q = R() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < op.length; i++) { q -= w[i]; if (q <= 0) return op[i]; } return op[0]; }, a => this.oncoming(a)); c.move(dt);
+      if (c.v < 0.4 && gap < 6 && r.stopAt > 100) { c.stuck += dt; if (byPlayer && c.stuck > 2.2 && c.honk <= 0) { c.honk = R.range(3, 7); this.onHonk(c); } if (!byPlayer && c.stuck > 7) { c.ghost = 3; c.stuck = 4; } if (D > 45 && (c.stuck > 16 || (gap < 0.3 && c.stuck > 4 && !byPlayer))) c.ok = false; } else c.stuck = 0; c.honk -= dt;
+      if (hidden) continue;
+      this.touch(c, player, dx, dz, D, ps, pc);
+    }
+  }
+  oncoming(a) { for (const o of this.cars) { if (!o.ok || o === a || o.mode !== 'lane' || o.axis !== a.axis || o.road !== a.road || o.dir === a.dir) continue; const d = (o.s - a.s) * a.dir; if (d > 0 && d < 34 && o.v > 1.5) return true; } return false; }
+  // contatto tra rettangoli, risolto con l'asse di separazione minimo
+  touch(c, p, dx, dz, D, ps, pc) {
+    if (D > c.L / 2 + 5) { c.near = 0; return; }
+    const cs = Math.sin(c.yaw), cc = Math.cos(c.yaw), ax = [[ps, pc], [pc, -ps], [cs, cc], [cc, -cs]], P = [2.22, 0.94], C = [c.L / 2, c.W / 2]; let best = 1e9, nx = 0, nz = 0, sep = -1e9;
+    for (const [x, z] of ax) { const d = dx * x + dz * z, ra = P[0] * Math.abs(ps * x + pc * z) + P[1] * Math.abs(pc * x - ps * z), rb = C[0] * Math.abs(cs * x + cc * z) + C[1] * Math.abs(cc * x - cs * z), o = ra + rb - Math.abs(d); sep = Math.max(sep, -o); if (o < best) { best = o; const g = d > 0 ? -1 : 1; nx = x * g; nz = z * g; } }
+    if (best <= 0) { const rel = Math.hypot(p.vel.x - cs * c.v, p.vel.z - cc * c.v); if (sep < 0.75 && rel > 14 && !c.near && Math.abs(p.speed) > 14) { c.near = 1; this.onNear(sep, rel); } return; }
+    c.near = 2; p.pos.x += nx * best * 0.6; p.pos.z += nz * best * 0.6; c.x -= nx * best * 0.4; c.z -= nz * best * 0.4;
+    const vx = c.free > 0 ? c.vx : cs * c.v, vz = c.free > 0 ? c.vz : cc * c.v, rn = (p.vel.x - vx) * nx + (p.vel.z - vz) * nz; if (rn >= 0) return; const mass = c.L > 6 ? 0.75 : 0.52, J = -rn * 1.22;
+    p.vel.x += nx * J * mass; p.vel.z += nz * J * mass; c.free = 1.7; c.vx = vx - nx * J * (1 - mass); c.vz = vz - nz * J * (1 - mass); c.w = clamp((nx * cc - nz * cs) * J * 0.12 * (R() < 0.5 ? 1 : 0.6), -2.4, 2.4); const arm = (c.x - p.pos.x) * ps + (c.z - p.pos.z) * pc; p.yawV += clamp((nx * pc - nz * ps) * Math.sign(arm) * J * 0.05, -0.9, 0.9);
+    if (-rn > 1.4) { p.hit = Math.min(1, -rn / 14); p.heaveV += 0.12; this.onCrash(-rn, c); }
+  }
+  draw(dt, cam, player, neon, neonI, lampsOn) {
+    const F = this.p.set(0, 0, -1).transformDirection(cam.matrixWorld), fx = F.x, fz = F.z, ex = cam.position.x, ez = cam.position.z; // salta ciò che sta dietro la camera
+    const cnt = TYPES.map(() => 0), L = this.lights; let n = 0;
+    for (const c of this.cars) { if (!c.ok) continue; let x = c.x, z = c.z, yaw = c.yaw; if (c.back) { c.back.t += dt / 1.4; const t = Math.min(1, c.back.t), k = t * t * (3 - 2 * t); x = lerp(c.back.x, c.x, k); z = lerp(c.back.z, c.z, k); yaw = c.back.yaw + wrapAngle(c.yaw - c.back.yaw) * k; if (t >= 1) c.back = null; }
+      if ((x - ex) * fx + (z - ez) * fz < -9) continue;
+      const T = TYPES[c.type], m = this.meshes[c.type], i = cnt[c.type]++, y = c.free > 0 ? (onRoad(x, z) ? 0 : 0.15) : 0; this.e.set(c.brake * 0.012, yaw, 0); this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e), this.one); m.setMatrixAt(i, this.m); const g = m.geometry.attributes; g.iPaint.setXYZW(i, c.paint[0], c.paint[1], c.paint[2], c.seed); g.iState.setXYZW(i, c.brake, c.haz ? (Math.floor(performance.now() / 350) % 2 ? 1 : -1) : c.blink, 1, 0); L.set(n++, x, y, z, yaw, T.L / 2, T.W / 2, c.brake, 1, T.yh, T.yt, null, 0); }
+    this.meshes.forEach((m, i) => { m.count = cnt[i]; if (cnt[i]) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iPaint.needsUpdate = m.geometry.attributes.iState.needsUpdate = true; } });
+    if (player) L.set(n++, player.pos.x, player.y, player.pos.z, player.yaw, 2.24, 0.95, player.brake, lampsOn ? 1 : 0, 0.45, 0.66, neon, neonI); L.commit(n);
+  }
+}
+export { yawOf, laneCoord };

@@ -1,0 +1,75 @@
+// Passanti con ombrelli: percorrono i marciapiedi, aspettano il verde, si scansano.
+
+import * as THREE from 'three';
+import { rng, signalState, SIGNAL_CYCLE, clamp } from './config.js';
+import { blocks, node, N } from './layout.js';
+import { mat } from './shaders.js';
+import { Bag } from './bag.js';
+
+const R = rng(20491), hexl = h => [16, 8, 0].map(s => Math.pow(((h >> s) & 255) / 255, 2.2));
+const COATS = [0x15161c, 0x23262e, 0x3a2f28, 0x1b2a44, 0x4a1a20, 0x5a5e66, 0x2a3a30, 0x8a8478, 0xb0202a, 0x1f1f24].map(hexl);
+const UMB = [[0xdfeaf0, 0.10], [0xdfeaf0, 0.12], [0x16181e, 0], [0x16181e, 0], [0x1f3a7a, 0.02], [0xb8202c, 0.03], [0xe8b020, 0.04], [0x19dfff, 0.35], [0xff3f9f, 0.35], [0x2a5a40, 0.01]].map(([h, g]) => [hexl(h), g]);
+const WALK = 9.5 / SIGNAL_CYCLE;
+
+function geometry() {
+  const b = new Bag(); // aKind.x: 0 fermo, 1/2 gambe, 3 cappotto, 4/5 braccia, 6 ombrello, 7 asta, 8 borsa
+  b.setKind(1); b.box(0.09, 0.06, 0, 0.13, 0.80, 0.15, 0x14151a); b.box(0.09, 0, 0.04, 0.12, 0.09, 0.27, 0x0b0b0e); b.setKind(2); b.box(-0.09, 0.06, 0, 0.13, 0.80, 0.15, 0x14151a); b.box(-0.09, 0, 0.04, 0.12, 0.09, 0.27, 0x0b0b0e);
+  b.setKind(3); b.cyl(0, 0.62, 0, 0.25, 0.20, 0.55, 0xffffff, 0, 8, false); b.cyl(0, 1.15, 0, 0.20, 0.15, 0.30, 0xffffff, 0, 8); b.box(0, 1.33, 0, 0.42, 0.10, 0.20, 0xffffff);
+  b.setKind(4); b.box(0.25, 0.82, 0, 0.10, 0.58, 0.12, 0xffffff); b.setKind(5); b.beam([-0.25, 1.38, 0], [-0.27, 1.12, 0.14], 0.11, 0xffffff); b.beam([-0.27, 1.12, 0.14], [-0.14, 1.30, 0.27], 0.10, 0xffffff);
+  b.setKind(0); b.ball(0, 1.56, 0, 0.105, 0.13, 0.115, 0xb98d74, 0, 8, 5); b.ball(0, 1.60, -0.02, 0.118, 0.12, 0.125, 0x0d0b0e, 0, 8, 4); b.setKind(8); b.box(0.31, 0.62, 0.02, 0.08, 0.26, 0.32, 0x3a2c22);
+  b.setKind(7); b.box(-0.12, 1.24, 0.24, 0.02, 0.90, 0.02, 0xc8ccd0);
+  { const c = b.col(0xffffff), S = 12, cx = -0.12, cz = 0.18, ring = (r, y) => { const f = b.count; for (let k = 0; k <= S; k++) { const a = k / S * 6.2832; b.v(cx + Math.sin(a) * r, y - (k % 2 ? 0.0 : 0.018) * r * 2, cz + Math.cos(a) * r, Math.sin(a) * 0.6, 0.8, Math.cos(a) * 0.6, c); } return f; }; b.setKind(6); const rs = [ring(0.02, 2.17), ring(0.24, 2.12), ring(0.44, 1.99), ring(0.56, 1.84)]; for (let q = 0; q < 3; q++) for (let k = 0; k < S; k++) b.i.push(rs[q] + k, rs[q + 1] + k, rs[q + 1] + k + 1, rs[q] + k, rs[q + 1] + k + 1, rs[q] + k + 1); }
+  return b.geometry();
+}
+
+export class People {
+  constructor(scene, quality) {
+    const n = this.n = quality.people, src = geometry(), g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]);
+    this.a = {}; for (const k of ['iA', 'iB', 'iC', 'iD']) { const t = this.a[k] = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); t.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, t); } g.instanceCount = n;
+    const m = mat({ side: THREE.DoubleSide,
+      vert: `attribute vec4 aCol, aKind, iA, iB, iC, iD; varying vec3 vP, vN, vC; varying float vE;
+        void main(){ float k = floor(aKind.x * 255. + .5); vec3 q = position, n = normal; float w = iB.y, ph = iB.x; vC = pow(aCol.rgb, vec3(2.2)); vE = 0.;
+          if (k == 1. || k == 2.) { float a = sin(ph + (k == 1. ? 0. : 3.1416)) * .62 * w, c = cos(a), s = sin(a); q.y -= .84; q = vec3(q.x, q.y * c - q.z * s, q.y * s + q.z * c); q.y += .84; }
+          else if (k == 3.) vC = iC.rgb; else if (k == 4.) { float a = -sin(ph) * .5 * w, c = cos(a), s = sin(a); q.y -= 1.36; q = vec3(q.x, q.y * c - q.z * s, q.y * s + q.z * c); q.y += 1.36; vC = iC.rgb; }
+          else if (k == 5.) vC = iC.rgb; else if (k == 6.) { vC = iD.rgb; vE = iD.w; q.xz += vec2(sin(uTime * .9 + iB.w * 40.), cos(uTime * .7 + iB.w * 30.)) * .02; } else if (k == 8.) q *= step(.5, fract(iB.w * 7.));
+          if ((k == 6. || k == 7.) && iB.z < .5) q = vec3(0.); q.y += abs(cos(ph)) * .035 * w; q *= iC.w; float c = cos(iA.w), s = sin(iA.w); q = vec3(q.x * c + q.z * s, q.y, -q.x * s + q.z * c); n = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);
+          vP = q + iA.xyz; vN = n; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`,
+      frag: `varying vec3 vP, vN, vC; varying float vE; void main(){ vec3 N = normalize(vN), V = normalize(cameraPosition - vP); float fr = pow(1. - abs(dot(V, N)), 3.); vec3 c = vC * lightAt(vP, N) * 1.25 + envAt(vP, reflect(-V, N)) * fr * .16 + vC * vE * (1. + 2.2 * fr); gl_FragColor = vec4(fogIt(c, vP), 1.); }` });
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; scene.add(this.mesh); this.list = Array.from({ length: n }, () => ({})); this.crossers = []; this.onYelp = () => {}; this.rad = 105; this.near = [];
+  }
+  place(p, x, z, first) {
+    const L = this.near.length ? this.near : blocks, b = R.pick(L), side = R.pick(['n', 's', 'e', 'w']); p.b = b; p.side = side; p.dir = R.chance(0.5) ? 1 : -1; p.o = R(); const S = this.span(p); p.t = R.range(S[0], S[1]); p.wait = 0; p.cross = null; p.speed = R.range(1.05, 1.75); p.ph = R() * 6; p.walk = 1; p.dx = p.dz = p.vx = p.vz = 0; p.h = R.range(0.92, 1.07); p.umb = R.chance(0.84) ? 1 : 0; p.coat = R.pick(COATS); p.u = R.pick(UMB); p.seed = R(); p.idle = R.chance(0.13) ? 1e9 : 0; this.locate(p);
+    const d = Math.hypot(p.x - x, p.z - z); p.ok = d < this.rad && (first || d > 42); p.yaw = p.idle ? R() * 6.28 : p.head;
+  }
+  // tratto percorribile su un lato e quota laterale
+  span(p) { const o = p.b.outer, w = p.b.sw[p.side], off = p.off = 1.3 + p.o * Math.max(0.2, w - 1.9); return p.side === 'n' || p.side === 's' ? [o.x0 + off, o.x1 - off] : [o.z0 + off, o.z1 - off]; }
+  locate(p) { const o = p.b.outer; if (p.side === 'n') { p.x = p.t; p.z = o.z0 + p.off; } else if (p.side === 's') { p.x = p.t; p.z = o.z1 - p.off; } else if (p.side === 'w') { p.x = o.x0 + p.off; p.z = p.t; } else { p.x = o.x1 - p.off; p.z = p.t; } p.head = p.side === 'n' || p.side === 's' ? (p.dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (p.dir > 0 ? 0 : Math.PI); }
+  corner(p) { // fine del lato: gira l'angolo oppure attraversa
+    const horiz = p.side === 'n' || p.side === 's', ni = p.b.i + (horiz ? p.dir : 0), nj = p.b.j + (horiz ? 0 : p.dir), ok = ni >= 0 && nj >= 0 && ni < N - 1 && nj < N - 1;
+    if (ok && R.chance(0.6)) { const nb = blocks[ni * (N - 1) + nj]; p.cross = { nb, n: horiz ? node(p.b.i + (p.dir > 0 ? 1 : 0), p.b.j + (p.side === 's' ? 1 : 0)) : node(p.b.i + (p.side === 'e' ? 1 : 0), p.b.j + (p.dir > 0 ? 1 : 0)), axis: horiz ? 0 : 1, on: false }; const o = p.b.outer; p.t = horiz ? (p.dir > 0 ? o.x1 - 0.7 : o.x0 + 0.7) : (p.dir > 0 ? o.z1 - 0.7 : o.z0 + 0.7); return; }
+    const from = p.side, at = horiz ? (p.dir > 0 ? 'e' : 'w') : (p.dir > 0 ? 's' : 'n'); p.side = at; const S = this.span(p); p.dir = from === 'n' || from === 'w' ? 1 : -1; p.t = p.dir > 0 ? S[0] : S[1];
+  }
+  update(dt, time, player, cam) {
+    const px = player.pos.x, pz = player.pos.z; this.near = blocks.filter(b => { const dx = Math.max(b.outer.x0 - px, 0, px - b.outer.x1), dz = Math.max(b.outer.z0 - pz, 0, pz - b.outer.z1); return dx * dx + dz * dz < 80 * 80; });
+    this.crossers.length = 0; let j = 0; const e = cam.matrixWorld.elements, fx = -e[8], fz = -e[10], cx = cam.position.x, cz = cam.position.z; const vp = Math.hypot(player.vel.x, player.vel.z), { iA, iB, iC, iD } = this.a;
+    for (let i = 0; i < this.n; i++) {
+      const p = this.list[i]; if (!p.b) this.place(p, px, pz, true); if (Math.hypot(p.x - px, p.z - pz) > this.rad + 12 || !p.ok) this.place(p, px, pz, false); if (!p.ok) continue;
+      let mv = 0;
+      if (p.cross) {
+        const st = signalState(p.cross.axis, p.cross.n.phase, time), t = ((time + p.cross.n.phase * SIGNAL_CYCLE + (p.cross.axis ? SIGNAL_CYCLE / 2 : 0)) % SIGNAL_CYCLE); if (!p.cross.on && st === 0 && t < SIGNAL_CYCLE * WALK - 4.5) p.cross.on = true;
+        if (p.cross.on) { mv = p.speed * (t > SIGNAL_CYCLE * WALK - 2.5 ? 1.9 : 1.15); p.t += p.dir * mv * dt; this.crossers.push(p); const o = p.cross.nb.outer, h = p.cross.axis === 0, edge = h ? (p.dir > 0 ? o.x0 + 1 : o.x1 - 1) : (p.dir > 0 ? o.z0 + 1 : o.z1 - 1); if ((p.t - edge) * p.dir > 0) { p.b = p.cross.nb; p.cross = null; const S = this.span(p); if (R.chance(0.35)) { p.t = p.dir > 0 ? S[0] : S[1]; } } }
+      } else if (!p.idle) { mv = p.speed; p.t += p.dir * mv * dt; const S = this.span(p); if (p.dir > 0 ? p.t > S[1] : p.t < S[0]) this.corner(p); }
+      if (p.cross) { const o = p.b.outer, w = p.off; if (p.side === 'n') { p.x = p.t; p.z = o.z0 + w; } else if (p.side === 's') { p.x = p.t; p.z = o.z1 - w; } else if (p.side === 'w') { p.x = o.x0 + w; p.z = p.t; } else { p.x = o.x1 - w; p.z = p.t; } } else this.locate(p);
+      // scansarsi dall'auto
+      const ex = p.x + p.dx - px, ez = p.z + p.dz - pz, d = Math.hypot(ex, ez); if (d < 5.5 && vp > 2) { const s = Math.sin(player.yaw), c = Math.cos(player.yaw), l = ex * c - ez * s, sg = l >= 0 ? 1 : -1, f = (1 - d / 5.5) * 26; p.vx += c * sg * f * dt * 3; p.vz -= s * sg * f * dt * 3; mv = Math.max(mv, 3.4); if (d < 3.4 && !(p.yelp > time)) { p.yelp = time + 4; this.onYelp(p); } }
+      if (d < 1.9) { const q = (1.9 - d) / (d || 1); p.dx += ex * q; p.dz += ez * q; }
+      const f = Math.exp(-4 * dt); p.vx *= f; p.vz *= f; p.dx = (p.dx + p.vx * dt) * Math.exp(-0.5 * dt); p.dz = (p.dz + p.vz * dt) * Math.exp(-0.5 * dt); p.dx = clamp(p.dx, -4, 4); p.dz = clamp(p.dz, -4, 4);
+      const sp = Math.hypot(p.vx, p.vz); if (sp > 1) mv = Math.max(mv, sp); p.walk += ((mv > 0.1 ? Math.min(1.25, 0.55 + mv * 0.3) : 0) - p.walk) * Math.min(1, dt * 8); p.ph += dt * (2.6 + mv * 3.0) * (mv > 0.05 ? 1 : 0); if (!p.idle) { const h = Math.atan2(Math.sin(p.head - p.yaw), Math.cos(p.head - p.yaw)); p.yaw += h * Math.min(1, dt * 7); }
+      const road = p.cross && p.cross.on && (() => { const o = p.b.outer; return p.x > o.x1 || p.x < o.x0 || p.z > o.z1 || p.z < o.z0; })(); p.y = (p.y ?? 0.15) + ((road ? 0 : 0.15) - (p.y ?? 0.15)) * Math.min(1, dt * 14);
+      if ((p.x - cx) * fx + (p.z - cz) * fz < -4) continue; const q = j++;
+      iA.setXYZW(q, p.x + p.dx, p.y, p.z + p.dz, p.yaw); iB.setXYZW(q, p.ph, p.walk, p.umb, p.seed); iC.setXYZW(q, p.coat[0], p.coat[1], p.coat[2], p.h); iD.setXYZW(q, p.u[0][0], p.u[0][1], p.u[0][2], p.u[1]);
+    }
+    for (const k of ['iA', 'iB', 'iC', 'iD']) this.a[k].needsUpdate = true; this.mesh.geometry.instanceCount = j;
+  }
+  dispose(scene) { scene.remove(this.mesh); this.mesh.geometry.dispose(); }
+}
