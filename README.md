@@ -19,6 +19,7 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 - **Cinque visuali**: dall'alto, inseguimento, larga, cofano, paraurti, più la camera da film
 - **Mondo aperto** di circa 4 x 4 km: la città con dieci quartieri al centro, sei territori attorno, traffico, passanti, consegne con richieste dei clienti, rivali da sfidare a barra dello spirito, nove tratti cronometrati e pilota automatico
 - **Guida** con aderenza calcolata per asse, trasferimento di carico, sospensioni, trazione anteriore, posteriore o integrale
+- **Fatto anche per il telefono**: comandi per i pollici, schermo intero, installabile sulla schermata Home e giocabile senza rete
 - Radio con cinque brani synth originali
 
 ## Giocare online
@@ -44,7 +45,19 @@ I browser si collegano direttamente fra loro (WebRTC). Per trovarsi usano il ser
 | `T`, `X` | in giro libero: pilota automatico, rinuncia al carico |
 | `M`, `I` | zoom della mappa, nascondi il quadro |
 
-In due sullo stesso PC: il primo usa `W A S D`, `Spazio`, `Shift` sinistro, `E` e `Q`; il secondo le frecce, `Invio` per il turbo, `Shift` destro per il freno a mano, il tasto alla sua sinistra per la marcia e `.` per le trappole. Funzionano anche i gamepad e, su telefono, i comandi a sfioramento.
+In due sullo stesso PC: il primo usa `W A S D`, `Spazio`, `Shift` sinistro, `E` e `Q`; il secondo le frecce, `Invio` per il turbo, `Shift` destro per il freno a mano, il tasto alla sua sinistra per la marcia e `.` per le trappole. Funzionano anche i gamepad.
+
+## Sul telefono
+
+Si apre lo stesso link. Alla prima gara si sceglie come sterzare:
+
+- **Levetta**: il pollice sinistro si appoggia dove vuole e scorre
+- **Frecce**: due tasti grandi
+- **Inclina**: il telefono fa da volante
+
+In gara l'auto accelera da sola; a destra ci sono freno, derapata e turbo, con l'anello che mostra la carica. Marcia, trappole e sfide compaiono solo quando servono. Nelle impostazioni si regolano aiuto in curva, sensibilità, grandezza dei tasti, mano destra o sinistra e vibrazione.
+
+Su Android il gioco va a schermo intero da solo. Su iPhone Safari non lo permette: conviene aggiungerlo alla schermata Home e aprirlo da lì.
 
 ## Avvio in locale
 
@@ -60,6 +73,8 @@ npx serve .
 | --- | --- |
 | `js/main.js` | avvio, stati di gioco, visuali, ciclo di simulazione e disegno, salvataggi |
 | `js/menus.js`, `js/hud.js`, `js/input.js` | menu, garage e stanza online, quadro strumenti, comandi |
+| `js/touch.js`, `js/shell.js`, `css/phone.css` | comandi a sfioramento, schermo intero e installazione, aspetto sul telefono |
+| `sw.js`, `manifest.webmanifest` | gioco senza rete e icona sulla schermata Home |
 | `js/tracks.js`, `js/trackview.js` | tracciati, traiettoria ideale, allestimento e ostacoli delle piste |
 | `js/world.js`, `js/ribbon.js`, `js/land.js` | terreno e strade fuori città, geometria dei tracciati, paesaggi |
 | `js/race.js` | griglia, giri, posizioni, avversari, regole di ogni modalità |

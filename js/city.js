@@ -361,12 +361,14 @@ export function buildCity({ facade, atlas, reg }) {
     const l = new THREE.LineSegments(g, m); l.frustumCulled = false; l.layers.set(1); group.add(l); }
 
   // petali
-  { const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(0.23, 0.23); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(petals), 4)); g.instanceCount = petals.length / 4;
+  { const q = new THREE.PlaneGeometry(0.23, 0.23), cells = new Map(), C = 70; for (let i = 0; i < petals.length; i += 4) { const k = Math.floor(petals[i] / C) + ',' + Math.floor(petals[i + 2] / C); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(petals[i], petals[i + 1], petals[i + 2], petals[i + 3]); }
     const m = mat({ side: THREE.DoubleSide, vert: `attribute vec4 iP; varying vec3 vP, vC; varying vec2 vUv;
       void main(){ float a = iP.w * 40., b = iP.w * 97.; vec3 q = position; q.xy = mat2(cos(a),sin(a),-sin(a),cos(a)) * q.xy; q.yz = mat2(cos(b),sin(b),-sin(b),cos(b)) * q.yz; vUv = uv; q *= step(iP.y, uCutH) * (1.15 + min(length(iP.xyz - cameraPosition), 120.) * .014);
         vP = q + iP.xyz + vec3(sin(uTime * 1.2 + a), sin(uTime * 1.7 + b) * .5, cos(uTime + a)) * .035; vC = mix(vec3(.95,.38,.55), vec3(1.,.72,.80), fract(iP.w * 13.)); gl_Position = projectionMatrix * viewMatrix * vec4(vP,1.); }`,
       frag: `varying vec3 vP, vC; varying vec2 vUv; void main(){ vec2 d = vUv - .5; float a = atan(d.y, d.x), r = length(d); if (r > .30 + .17 * abs(sin(a * 2.5))) discard; vec3 c = vC * (lightAt(vP, vec3(0.,1.,0.)) * 1.5 + vec3(.13,.075,.10) + vec3(.42,.24,.30) * exp(-max(vP.y - 2., 0.) * .55)); gl_FragColor = vec4(fogIt(c, vP), 1.); }` });
-    const o = new THREE.Mesh(g, m); o.frustumCulled = false; group.add(o); }
+    // a riquadri, così si disegnano solo i ciliegi vicini
+    for (const c of cells.values()) { const g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv); g.setAttribute('iP', new THREE.InstancedBufferAttribute(new Float32Array(c), 4)); g.instanceCount = c.length / 4; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < c.length; i += 4) { x0 = Math.min(x0, c[i]); x1 = Math.max(x1, c[i]); y0 = Math.min(y0, c[i + 1]); y1 = Math.max(y1, c[i + 1]); z0 = Math.min(z0, c[i + 2]); z1 = Math.max(z1, c[i + 2]); }
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 0.5); const o = new THREE.Mesh(g, m); group.add(o); lod.push({ o, x0, x1, z0, z1, far: 1.35, mir: 1 }); } }
 
   group.add(haloMesh(halos), coneMesh(cones)); for (const m of movers) for (const o of m.list) group.add(o);
   const dyn = new Set(movers.flatMap(m => m.list)); group.traverse(o => { o.matrixAutoUpdate = dyn.has(o); });

@@ -20,7 +20,7 @@ export class Sound {
     this.pass = Array.from({ length: 4 }, () => { const f = bq('bandpass', 900, 0.6), v = g(0), p = c.createStereoPanner(), o = c.createOscillator(), og = g(0.05); o.type = 'sawtooth'; o.frequency.value = 62; o.connect(og); og.connect(f); loop(buf, f, E).playbackRate.value = 0.8 + Math.random() * 0.4; o.start(); f.connect(v); v.connect(p); p.connect(this.fBus); return { f, v, p, o }; });
     this.on = true; this.timer = setInterval(() => this.pump(), 60); this.tune(this.station, true);
   }
-  resume() { this.ctx?.state === 'suspended' && this.ctx.resume(); }
+  resume() { const s = this.ctx?.state; if (s && s !== 'running' && s !== 'closed') this.ctx.resume()?.catch?.(() => {}); } // 'interrupted' su iPhone, dopo una chiamata
   suspend() { this.ctx?.state === 'running' && this.ctx.suspend(); }
   setVol(k, v) { this.vol[k] = v; if (!this.ctx) return; (k === 'music' ? this.mBus : this.fBus).gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   tune(i, quiet) { // 0..n-1 stazioni, n = radio spenta

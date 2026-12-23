@@ -67,6 +67,12 @@ export class Race {
     // se resta incastrato, marcia indietro e poi rimessa in pista
     if (r.esc > 0) { r.esc -= dt; inp.throttle = 0; inp.brake = 1; inp.steer = -inp.steer; } else if (sp < 1.5 && slow > 0.1 && this.time > 1) { r.stuck += dt; if (r.stuck > 0.8) { r.stuck = 0; r.tries = (r.tries || 0) + 1; if (r.tries > 2) { r.tries = 0; this.reset(r); } else r.esc = 0.9; } } else { r.stuck = Math.max(0, r.stuck - dt); if (sp > 12) r.tries = 0; } return inp;
   }
+  // aiuto per chi guida col pollice: accompagna lo sterzo lungo la strada e alza il piede prima delle curve strette. Chi sterza decide sempre
+  assist(r, i) {
+    const T = this.track, M = T.main, v = r.v, W = v.W, k = i.help, sp = Math.max(0, v.speed); if (!W || W.cut || this.drift || i.hand || i.brake || v.drift > 0.25 || sp < 7 || r.wrong > 0) return i; const g = T.d.grip || 1, P = r.prof ||= T.speeds(v.S.g * 0.86 * g, 13 * g, v.S.v * 1.3), o = { ...i };
+    const d = clamp(W.d, 1.5 - M.w[W.i], M.w[W.i] - 1.5), p = M.sample(W.s + 6 + sp * 0.40, d * 0.8), a = clamp(wrapAngle(Math.atan2(p.x - v.pos.x, p.z - v.pos.z) - v.yaw) * 3 - v.yawV * 0.10, -1, 1), u = Math.abs(i.steer), same = a * i.steer >= 0; o.steer = clamp(i.steer + a * k * (same ? 1 - u : Math.max(0, 1 - 2.2 * u)), -1, 1);
+    const top = P[M.at(Math.round((W.s + sp * 0.16) / M.ds))] * (1.22 - 0.16 * k); if (sp > top + 1 && !i.boost) { o.throttle = 0; if (sp > top + 3) o.brake = clamp((sp - top - 2) / 8, 0, 0.35 + 0.55 * k); } return o;
+  }
   // accelerazione: destra e sinistra cambiano corsia, a tenerla ci pensa l'auto
   strip(r, i, dt) {
     const T = this.track, M = T.main, v = r.v, W = v.W || T.where(v.pos.x, v.pos.z, v.st), sp = Math.max(0, v.speed), A = r.ai, o = { throttle: 1, brake: 0, hand: false, boost: false };
@@ -88,7 +94,7 @@ export class Race {
 
   update(dt, inputs) { // inputs: Map id corridore -> comandi
     const go = this.time >= 0; const t0 = this.time; this.time += dt; this.acc += dt; for (const k of [3, 2, 1, 0]) if (t0 < -k && this.time >= -k) this.cb.count?.(k); if (this.state === 'grid' && this.time >= 0) this.state = 'race';
-    const human = this.racers.filter(r => !r.isAI && !r.out); this.band = human.length ? Math.max(...human.map(r => r.prog)) : 0; const cmd = this.racers.map(r => { if (r.out || r.v.remote) return null; if (!go) { const i = inputs.get(r.id); r.rev = clamp(r.rev + (i?.throttle > 0.3 ? 0.62 : -1.2) * dt, 0, 1); return { steer: this.drag ? 0 : i?.steer || 0, throttle: 0, brake: 0, hand: true, boost: false, rev: r.rev }; } if (r.kind === 'ai' || r.finish || this.over) { if (!r.ai) r.ai = this.brain(r, r.k); const i = this.drag && !r.finish ? this.strip(r, null, dt) : this.think(r, dt); if (r.finish || this.over) { i.throttle *= 0.55; i.boost = false; } return i; } const i = inputs.get(r.id) || { steer: 0, throttle: 0, brake: 0 }; return this.drag ? this.strip(r, i, dt) : i; });
+    const human = this.racers.filter(r => !r.isAI && !r.out); this.band = human.length ? Math.max(...human.map(r => r.prog)) : 0; const cmd = this.racers.map(r => { if (r.out || r.v.remote) return null; if (!go) { const i = inputs.get(r.id); r.rev = clamp(r.rev + (i?.throttle > 0.3 ? 0.62 : -1.2) * dt, 0, 1); return { steer: this.drag ? 0 : i?.steer || 0, throttle: 0, brake: 0, hand: true, boost: false, rev: r.rev }; } if (r.kind === 'ai' || r.finish || this.over) { if (!r.ai) r.ai = this.brain(r, r.k); const i = this.drag && !r.finish ? this.strip(r, null, dt) : this.think(r, dt); if (r.finish || this.over) { i.throttle *= 0.55; i.boost = false; } return i; } const i = inputs.get(r.id) || { steer: 0, throttle: 0, brake: 0 }; return this.drag ? this.strip(r, i, dt) : i.help ? this.assist(r, i) : i; });
     if (t0 < 0 && this.time >= 0) for (const r of this.racers) if (!r.v.remote) this.launch(r);
     for (const r of this.racers) if (!r.v.remote && !r.out) { let d = 0; for (const o of this.racers) if (o !== r && !o.out) d = Math.max(d, draftOf(r.v, o.v.pos.x, o.v.pos.z, o.v.yaw, o.v.speed)); r.v.draft += (d - r.v.draft) * Math.min(1, dt * 5); }
     while (this.acc >= STEP) { this.acc -= STEP; const env = { track: this.track, time: this.time - this.acc, bodies: null, calm: this.calm }; for (const [n, t] of this.fired) if (env.time - t < DUR + 1) bodies(this.track.traps[n], env.time - t, env.bodies ||= []);
