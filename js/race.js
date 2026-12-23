@@ -19,7 +19,7 @@ export class Race {
     this.rank();
   }
   sAt(x, z) { return this.track.main.locate(x, z).s; }
-  brain(r, k) { const S = SKILL[this.o.diff || 'media'], q = this.R; const v = r.v.S, sk = { ...S, v: S.v * (0.975 + 0.05 * q()), g: S.g * (0.96 + 0.07 * q()) }; return { sk, prof: this.track.speeds(v.g * sk.g * 0.96, 15, v.v * 1.22), bias: 0, wob: q() * 9, cut: null, cutLap: -1, k }; }
+  brain(r, k) { const S = SKILL[this.o.diff || 'media'], q = this.R; const v = r.v.S, sk = { ...S, v: S.v * (0.975 + 0.05 * q()), g: S.g * (0.96 + 0.07 * q()) }; return { sk, prof: this.track.speeds(v.g * sk.g * 0.96 * (this.track.d.grip || 1), 14 * (this.track.d.grip || 1), v.v * 1.22), bias: 0, wob: q() * 9, cut: null, cutLap: -1, k }; }
 
   think(r, dt) { // guida automatica: punta la traiettoria ideale, frena in tempo, schiva
     const T = this.track, M = T.main, v = r.v, A = r.ai, W = v.W || T.where(v.pos.x, v.pos.z, v.st), inp = { steer: 0, throttle: 1, brake: 0, hand: false, boost: false }, sp = Math.max(0, v.speed), look = 5.5 + sp * 0.36; let tx, tz, vt;
@@ -39,7 +39,7 @@ export class Race {
     if (sp > tgt + 1.2) { inp.throttle = 0; inp.brake = clamp((sp - tgt) / 5, 0.25, 1); } else if (sp > tgt) inp.throttle = 0.25; if (slow === 0) { inp.throttle = 0; inp.brake = 1; if (sp < 0.8) inp.brake = 0; }
     if (v.boost > 0.35 && A.sk.boost > 0) { let str = true; for (let e = 0; e < 70 && str; e += 8) if (A.prof[M.at(qi + (e / M.ds | 0))] < v.S.v * 0.98) str = false; if (str && (v.boost > 0.9 || r.boosting) && this.time > 2) { r.boosting = v.boost > 0.4; inp.boost = this.R() < 0.98 || true; } if (A.sk.boost < 0.5 && r.lap === 0) inp.boost = false; } else r.boosting = false;
     // se resta incastrato, marcia indietro e poi rimessa in pista
-    if (sp < 1.5 && slow > 0.1 && this.time > 1) r.stuck += dt; else r.stuck = Math.max(0, r.stuck - dt * 2); if (r.stuck > 0.9 && r.stuck < 2.2) { inp.throttle = 0; inp.brake = 1; inp.steer = -inp.steer; } if (r.stuck > 3) this.reset(r); return inp;
+    if (r.esc > 0) { r.esc -= dt; inp.throttle = 0; inp.brake = 1; inp.steer = -inp.steer; } else if (sp < 1.5 && slow > 0.1 && this.time > 1) { r.stuck += dt; if (r.stuck > 0.8) { r.stuck = 0; r.tries = (r.tries || 0) + 1; if (r.tries > 2) { r.tries = 0; this.reset(r); } else r.esc = 0.9; } } else { r.stuck = Math.max(0, r.stuck - dt); if (sp > 12) r.tries = 0; } return inp;
   }
   reset(r) { const T = this.track, v = r.v, W = v.W || T.where(v.pos.x, v.pos.z, v.st), p = T.main.sample(W.s), b = v.boost, i = W.i; v.place(p.x, p.z, p.yaw, p.y); v.st.i = v.stF.i = v.stR.i = T.main.at(Math.round(W.s / T.main.ds)); v.boost = b; r.stuck = 0; r.ghostT = 1.6; if (r.ai) r.ai.cut = null; void i; }
 
@@ -49,13 +49,15 @@ export class Race {
     while (this.acc >= STEP) { this.acc -= STEP; const env = { track: this.track, time: this.time - this.acc };
       this.racers.forEach((r, k) => { if (cmd[k]) { r.v.step(STEP, cmd[k], env); if (cmd[k].rev) r.v.rpm = Math.max(r.v.rpm, 0.2 + 0.6 * cmd[k].rev * (0.7 + 0.3 * Math.sin(this.time * 30))); } });
       for (let i = 0; i < this.racers.length; i++) for (let j = i + 1; j < this.racers.length; j++) { const a = this.racers[i], b = this.racers[j]; if (a.out || b.out || a.ghostT > 0 || b.ghostT > 0 || (a.v.remote && b.v.remote)) continue; const k = bump(a.v, b.v); if (k > 1.6) this.cb.bump?.(a, b, k); } }
-    for (const r of this.racers) { r.ghostT = Math.max(0, r.ghostT - dt); if (r.out) continue; if (!r.v.remote) this.progress(r, dt); }
+    for (const r of this.racers) { r.ghostT = Math.max(0, r.ghostT - dt); if (r.out) continue; if (!r.v.remote) { this.progress(r, dt); this.lost(r, dt); } }
     this.rank(); if (this.mode === 'inseguimento' && go && !this.o.client) this.chase(dt); this.finish(dt);
   }
   progress(r, dt) {
     const T = this.track, v = r.v, W = v.W; if (!W) return; const d = T.main.closedDelta(W.s, r.s); if (Math.abs(d) < 90) r.prog += d; r.s = W.s; const tx = W.r.tx[W.i], tz = W.r.tz[W.i], dot = Math.sin(v.yaw) * tx + Math.cos(v.yaw) * tz; r.wrong = dot < -0.35 && v.speed > 3 ? r.wrong + dt : 0;
     const L = Math.floor(r.prog / T.len); if (L > r.lap - 1 && r.prog >= 0) { if (L >= r.lap) { if (r.lap > 0) { const t = this.time - r.lapAt; r.times.push(t); if (!r.best || t < r.best) r.best = t; this.cb.lap?.(r, t); } r.lap = L + 1; r.lapAt = this.time; if (this.mode !== 'cronometro' && this.mode !== 'inseguimento' && r.lap > this.laps && !r.finish) { r.finish = this.time; this.cb.finish?.(r); } } }
   }
+  // fuori dai bordi aperti: dopo un volo nel vuoto, in acqua o troppo lontano si torna in pista
+  lost(r, dt) { const v = r.v, W = v.W; if (!W || !this.track.land || r.ghostT > 1) return; const deep = v.sunk || W.in < -24 || (W.in < -1.2 && v.y < W.r.y[W.i] - 9); r.fall = deep ? (r.fall || 0) + dt : 0; if (r.fall > (v.sunk ? 0.25 : 0.7)) { r.fall = 0; this.cb.fall?.(r); this.reset(r); } }
   rank() { const o = [...this.racers].sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || (a.out ? b.out - a.out : 0) || (a.finish && b.finish ? a.finish - b.finish : a.finish ? -1 : b.finish ? 1 : b.prog - a.prog)); o.forEach((r, i) => { r.pos = i + 1; }); this.order = o; }
   chase(dt) { const live = this.racers.filter(r => !r.out); if (live.length < 2) return; this.cutT -= dt; if (this.cutT <= 0) { this.cutT = this.elimLen; const last = this.order.filter(r => !r.out).pop(); this.eliminate(last); } }
   eliminate(r) { if (r.out) return; r.out = this.time; r.v.vel.set(0, 0, 0); this.rank(); this.cb.out?.(r); if (this.racers.filter(q => !q.out).length === 1) { const w = this.racers.find(q => !q.out); w.finish = this.time; this.rank(); this.cb.finish?.(w); } }

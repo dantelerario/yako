@@ -29,8 +29,8 @@ export class Bag {
   }
   // tronco di cono verticale
   cyl(x, y, z, r0, r1, h, hex, e = 0, seg = 8, cap = true) {
-    const c = this.col(hex, e), b = this.count;
-    for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, s = Math.sin(a), q = Math.cos(a); this.v(x + s * r0, y, z + q * r0, s, 0, q, c); this.v(x + s * r1, y + h, z + q * r1, s, 0, q, c); }
+    const c = this.col(hex, e), b = this.count, L = Math.hypot(h, r0 - r1) || 1, ny = (r0 - r1) / L, nr = h / L;
+    for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2, s = Math.sin(a), q = Math.cos(a); this.v(x + s * r0, y, z + q * r0, s * nr, ny, q * nr, c); this.v(x + s * r1, y + h, z + q * r1, s * nr, ny, q * nr, c); }
     for (let k = 0; k < seg; k++) { const q = b + k * 2; this.i.push(q, q + 2, q + 3, q, q + 3, q + 1); }
     if (cap) { const m = this.v(x, y + h, z, 0, 1, 0, c), f = this.count; for (let k = 0; k <= seg; k++) { const a = k / seg * Math.PI * 2; this.v(x + Math.sin(a) * r1, y + h, z + Math.cos(a) * r1, 0, 1, 0, c); } for (let k = 0; k < seg; k++) this.i.push(m, f + k, f + k + 1); }
   }

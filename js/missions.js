@@ -2,6 +2,7 @@
 
 import { rng, clamp, DISTRICTS } from './config.js';
 import { curbSpot, route } from './layout.js';
+import { worldRoute, landSpot, inCity } from './world.js';
 
 const R = rng((Date.now() ^ 0x5bd1e995) >>> 0);
 export const JOBS = [
@@ -22,12 +23,14 @@ export const JOBS = [
 ];
 
 export class Missions {
-  constructor() { this.offers = []; this.job = null; this.path = null; this.streak = 0; this.done = 0; this.on = true; this.cb = {}; this.tick = 0; this.last = []; }
+  constructor() { this.offers = []; this.job = null; this.path = null; this.streak = 0; this.done = 0; this.on = true; this.cb = {}; this.tick = 0; this.last = []; this.start = 0; }
   newJob() { let j; do j = R.pick(JOBS); while (this.last.includes(j)); this.last.push(j); if (this.last.length > 6) this.last.shift(); return j; }
-  refill(x, z) { while (this.on && this.offers.length < 3) { const near = this.offers.length === 0 && !this.done; const s = curbSpot(R, near ? 60 : 90, near ? 130 : 330, x, z); if (this.offers.some(o => Math.hypot(o.x - s.x, o.z - s.z) < 60)) continue; this.offers.push({ ...s, job: this.newJob() }); } }
+  refill(x, z) { while (this.on && this.offers.length < 3) { const near = this.offers.length === 0 && !this.done; const s = curbSpot(R, near ? 60 : 90, near ? 130 : 330, x, z); if (this.offers.some(o => Math.hypot(o.x - s.x, o.z - s.z) < 60)) continue; const far = this.done + this.start > 1 && !this.offers.some(o => o.far) && R() < 0.45 ? landSpot(R) : null; this.offers.push({ ...s, far, job: this.newJob() }); } }
+  // fuori città le proposte sono carichi da riportare in centro
+  rural(x, z) { this.offers = this.offers.filter(o => o.land); let k = 0; while (this.on && this.offers.length < 3 && k++ < 80) { const s = landSpot(R), d = Math.hypot(s.x - x, s.z - z); if (d < 120 || d > 1100 || this.offers.some(o => Math.hypot(o.x - s.x, o.z - s.z) < 160)) continue; this.offers.push({ ...s, far: curbSpot(R, 0, 500, 0, 0), job: this.newJob() }); } }
   take(o) {
-    const d = curbSpot(R, 220, 620, o.x, o.z), p = route(o.x, o.z, d.x, d.z), len = p.length_m; this.offers = [];
-    this.job = { ...o.job, x: d.x, z: d.z, key: d.key, len, limit: Math.round(len / 12.5 + 16), t: 0, health: 1, base: Math.round((320 + len * 1.15) * o.job.pay / 10) * 10, hits: 0 }; this.path = p; this.cb.taken?.(this.job, DISTRICTS[d.key]);
+    const d = o.far || curbSpot(R, 220, 620, o.x, o.z), p = worldRoute(o.x, o.z, d.x, d.z, route), len = p.length_m; this.offers = [];
+    this.job = { ...o.job, x: d.x, z: d.z, y: d.y || 0, key: d.key, len, limit: Math.round(o.far || o.land ? len / 19 + 26 : len / 12.5 + 16), t: 0, health: 1, base: Math.round((320 + len * 1.15) * o.job.pay / 10) * 10, hits: 0 }; this.path = p; this.cb.taken?.(this.job, DISTRICTS[d.key]);
   }
   damage(imp) { if (!this.job) return; const d = clamp((imp - 1.2) * 0.028 * this.job.frag, 0, 0.5); if (d <= 0) return; this.job.health = Math.max(0, this.job.health - d); this.job.hits++; this.cb.damage?.(this.job, d); }
   deliver() {
@@ -38,7 +41,7 @@ export class Missions {
   update(dt, p) {
     if (!this.on) { this.offers = []; this.path = null; return; } const x = p.pos.x, z = p.pos.z, v = Math.abs(p.speed); this.hint = null;
     if (this.job) { this.job.t += dt; const d = Math.hypot(this.job.x - x, this.job.z - z); this.dist = d; if (d < 7) { if (v < 6) this.deliver(); else this.hint = 'Rallenta per consegnare'; } else if (d < 34 && v > 13) this.hint = 'Ci sei quasi, frena'; }
-    else { this.refill(x, z); for (const o of this.offers) { const d = Math.hypot(o.x - x, o.z - z); if (d < 6.5) { if (v < 6) { this.take(o); break; } this.hint = 'Rallenta per caricare'; } } this.offers = this.offers.filter(o => Math.hypot(o.x - x, o.z - z) < 460); }
-    this.tick -= dt; if (this.tick <= 0) { this.tick = 0.4; let g = this.job; if (!g && this.offers.length) g = this.offers.reduce((a, b) => Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b); this.goal = g; this.path = g ? route(x, z, g.x, g.z) : null; }
+    else { const town = inCity(x, z, 60); if (town) { this.offers = this.offers.filter(o => !o.land); this.refill(x, z); } else this.rural(x, z); for (const o of this.offers) { const d = Math.hypot(o.x - x, o.z - z); if (d < 6.5) { if (v < 6) { this.take(o); break; } this.hint = 'Rallenta per caricare'; } } this.offers = this.offers.filter(o => Math.hypot(o.x - x, o.z - z) < (o.land ? 1300 : 460)); }
+    this.tick -= dt; if (this.tick <= 0) { this.tick = 0.4; let g = this.job; if (!g && this.offers.length) g = this.offers.reduce((a, b) => Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b); this.goal = g; this.path = g ? worldRoute(x, z, g.x, g.z, route) : null; }
   }
 }

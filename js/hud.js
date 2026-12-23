@@ -3,6 +3,7 @@
 import { roads, blocks, bounds, alleys } from './layout.js';
 import { DISTRICTS, clamp } from './config.js';
 import { clock } from './race.js';
+import { ways } from './world.js';
 
 const $ = id => document.getElementById(id), css = h => '#' + h.toString(16).padStart(6, '0');
 export const yen = n => '¥' + Math.round(n).toLocaleString('it-IT', { useGrouping: 'always' });
@@ -17,6 +18,11 @@ export class Hud {
     g.fillStyle = '#3f6b66'; for (const r of roads[0]) R(bounds.x0, r.c - r.hw, bounds.x1, r.c + r.hw); for (const r of roads[1]) R(r.c - r.hw, bounds.z0, r.c + r.hw, bounds.z1); g.fillStyle = '#6fa79d'; for (const s of roads[0]) if (s.avenue) R(bounds.x0, s.c - s.hw, bounds.x1, s.c + s.hw); for (const s of roads[1]) if (s.avenue) R(s.c - s.hw, bounds.z0, s.c + s.hw, bounds.z1);
     for (const b of blocks) { g.fillStyle = css(b.D.pal[0]); g.globalAlpha = 0.20; R(b.outer.x0, b.outer.z0, b.outer.x1, b.outer.z1); g.globalAlpha = 1; if (b.kind !== 'city') { g.fillStyle = b.kind === 'plaza' ? '#19dfff' : '#ff4a2f'; g.font = `${26 * k}px "Dela Gothic One",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.globalAlpha = 0.8; g.fillText(b.kind === 'plaza' ? '鯉' : '宮', ((b.outer.x0 + b.outer.x1) / 2 - this.ox) * k, ((b.outer.z0 + b.outer.z1) / 2 - this.oz) * k); g.globalAlpha = 1; } }
     g.fillStyle = '#2c4a46'; for (const a of alleys) R(a.x0, a.z0, a.x1, a.z1); this.resize();
+  }
+  // mappa del mondo attorno alla città: rilievo, mare, strade
+  outside(low) {
+    const n = 512, c = document.createElement('canvas'), k = this.wk = 0.42, S = this.wS = 4400; c.width = c.height = Math.round(S * k); const t = document.createElement('canvas'); t.width = t.height = n; const q = t.getContext('2d'), im = q.createImageData(n, n); for (let i = 0; i < n * n; i++) { const h = low[i], d = clamp((h - low[Math.max(0, i - n - 1)]) * 5, -26, 26), v = h < -8.5 ? [8, 34, 52] : [16 + h * 0.20 + d, 34 + h * 0.17 + d, 30 + h * 0.18 + d]; im.data.set([...v, 255], i * 4); } q.putImageData(im, 0, 0); const g = c.getContext('2d'); g.drawImage(t, 0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2); g.lineJoin = g.lineCap = 'round';
+    for (const [w, col] of [[26, '#04070a'], [15, null]]) for (const r of ways) { g.lineWidth = r.kind === 'sterrato' ? w * 0.55 : w; g.strokeStyle = col || (r.kind === 'anello' ? '#8fd0c4' : r.kind === 'pista' ? css(DISTRICTS[r.id].pal[0]) : r.kind === 'sterrato' ? '#a8803c' : '#6fa79d'); g.beginPath(); for (let i = 0; i < r.n; i += 5) i ? g.lineTo(r.x[i], r.z[i]) : g.moveTo(r.x[0], r.z[0]); if (r.closed) g.closePath(); else g.lineTo(r.x[r.n - 1], r.z[r.n - 1]); g.stroke(); } this.world = c;
   }
   resize() { const d = Math.min(2, devicePixelRatio || 1); for (const c of [this.dash, this.map]) { const r = c.getBoundingClientRect(); if (!r.width) continue; c.width = r.width * d; c.height = r.height * d; } this.d = d; }
   digit(g, n, x, y, w, h, lw, on, off) { const s = n < 0 ? '' : DIG[n]; for (const k in SEG) { const [[x0, y0], [x1, y1]] = SEG[k], v = x0 === x1, q = lw * 0.62; g.strokeStyle = s.includes(k) ? on : off; g.beginPath(); g.moveTo(x + x0 * w - (y0 * h * 0.045) + (v ? 0 : q), y + y0 * h / 2 + (v ? q : 0)); g.lineTo(x + x1 * w - (y1 * h * 0.045) - (v ? 0 : q), y + y1 * h / 2 - (v ? q : 0)); g.stroke(); } }
@@ -33,8 +39,8 @@ export class Hud {
     for (let i = 0; i < 12; i++) { const h = s.eq[i] || 0; g.fillStyle = 'rgba(127,247,224,.75)'; g.fillRect((236 + i * 6) * u, (178 - 13 * h) * u, 4 * u, 13 * h * u + 1); }
   }
   drawMap(p, m, cars, mates = []) {
-    const g = this.mg, S = this.map.width; if (!S) return; const z = [0.52, 0.27][this.zoom] * S / 190, c = S / 2, cy = this.map.height * 0.62; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#04070a'; g.fillRect(0, 0, S, this.map.height); g.translate(c, cy); g.rotate(p.yaw + Math.PI); g.scale(z, z); g.translate(-p.pos.x, -p.pos.z);
-    g.drawImage(this.base, this.ox, this.oz, this.W / this.k, this.H / this.k);
+    const g = this.mg, S = this.map.width; if (!S) return; const far = Math.max(Math.abs(p.pos.x), Math.abs(p.pos.z)); this.zf = (this.zf ?? 1) + ((far > 640 ? 0.5 : 1) - (this.zf ?? 1)) * 0.12; const z = [0.52, 0.27][this.zoom] * this.zf * S / 190, c = S / 2, cy = this.map.height * 0.62; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#04070a'; g.fillRect(0, 0, S, this.map.height); g.translate(c, cy); g.rotate(p.yaw + Math.PI); g.scale(z, z); g.translate(-p.pos.x, -p.pos.z);
+    if (this.world && far > 380) g.drawImage(this.world, -this.wS / 2, -this.wS / 2, this.wS, this.wS); g.drawImage(this.base, this.ox, this.oz, this.W / this.k, this.H / this.k);
     if (m.path) { g.strokeStyle = m.job ? '#5ffff0' : 'rgba(255,179,71,.7)'; g.lineWidth = 5.5 / Math.min(1, z * 1.2); g.lineJoin = 'round'; g.beginPath(); m.path.forEach((q, i) => i ? g.lineTo(q.x, q.z) : g.moveTo(q.x, q.z)); g.stroke(); }
     g.fillStyle = 'rgba(255,255,255,.5)'; for (const q of cars) if (q.ok && Math.abs(q.x - p.pos.x) + Math.abs(q.z - p.pos.z) < 190) g.fillRect(q.x - 1.8, q.z - 1.8, 3.6, 3.6); g.setTransform(1, 0, 0, 1, 0, 0);
     const dot = (o, col) => { let dx = (o.x - p.pos.x), dz = (o.z - p.pos.z); const s = Math.sin(p.yaw), k = Math.cos(p.yaw); let X = -(dx * k - dz * s) * z, Y = -(dx * s + dz * k) * z; const e = c - 11 * this.d, tp = cy - 11 * this.d, bt = this.map.height - cy - 11 * this.d; const f = Math.min(1, e / Math.abs(X || 1), Y < 0 ? tp / -Y : bt / (Y || 1)); X *= f; Y *= f; g.fillStyle = '#04070a'; g.beginPath(); g.arc(c + X, cy + Y, 7.5 * this.d, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(c + X, cy + Y, 5 * this.d, 0, 7); g.fill(); };

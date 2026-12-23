@@ -399,13 +399,13 @@ function coneMesh(list) {
 }
 
 // Dipinge tutte le luci in una mappa vista dall'alto: ogni superficie vi legge il colore della zona.
-export function bakeNeon(renderer, lights, size = 1536) {
+export function bakeNeon(renderer, lights, size = 1536, span = MAP) {
   const n = lights.length / 6, rt = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false });
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2); g.index = q.index; g.setAttribute('position', q.attributes.position);
   const a = new Float32Array(n * 3), b = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a.set(lights.slice(i * 6, i * 6 + 3), i * 3); b.set(lights.slice(i * 6 + 3, i * 6 + 6), i * 3); }
   g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 3)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(b, 3)); g.instanceCount = n;
   const m = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `attribute vec3 iA, iC; varying vec2 vQ; varying vec3 vC; void main(){ vQ = position.xy; vC = iC; vec2 p = iA.xy + position.xy * iA.z; gl_Position = vec4(p * ${(2 / MAP).toFixed(8)}, 0., 1.); }`,
+    vertexShader: `attribute vec3 iA, iC; varying vec2 vQ; varying vec3 vC; void main(){ vQ = position.xy; vC = iC; vec2 p = iA.xy + position.xy * iA.z; gl_Position = vec4(p * ${(2 / span).toFixed(8)}, 0., 1.); }`,
     fragmentShader: `varying vec2 vQ; varying vec3 vC; void main(){ float d = 1. - min(1., dot(vQ, vQ)); gl_FragColor = vec4(vC * d * d * d, 1.); }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; const s = new THREE.Scene(); s.add(o); const cam = new THREE.Camera();
   const old = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();

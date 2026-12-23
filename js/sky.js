@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { rng } from './config.js';
 import { mat, propMaterial } from './shaders.js';
+import { MIR } from './ground.js';
 import { Bag } from './bag.js';
 import { RAIL, bounds, roads } from './layout.js';
 
@@ -14,7 +15,7 @@ export function buildSky() {
     frag: `varying vec3 vD; void main(){ vec3 d = normalize(vD); float up = max(d.y, 0.); vec2 q = d.xz / (up + .16);
       float a = texture2D(uNoise, q * .045 + uTime * .0016).g, b = texture2D(uNoise, q * .13 - uTime * .0028).b; float cl = smoothstep(.28,.72, a * .72 + b * .34);
       vec3 low = uHaze * .42 + vec3(.004,.007,.014) + neonAt(cameraPosition + vec3(d.x,0.,d.z) * 90., 5.5) * .15;
-      vec3 c = mix(low, vec3(.006,.009,.018) + uHaze * .10, smoothstep(0.,.55,up)); c += (uHaze * .26 + vec3(.008,.008,.014)) * cl * smoothstep(.02,.35,up) * (1. - .55 * up);
+      vec3 c = mix(low, vec3(.006,.009,.018) + uHaze * .10, smoothstep(0.,.55,up)); float out1 = smoothstep(750., 1000., max(abs(cameraPosition.x), abs(cameraPosition.z))); if (out1 > 0.) { float to = max(dot(normalize(d.xz + 1e-5), normalize(-cameraPosition.xz)), 0.); c += out1 * (vec3(.20,.07,.17) * pow(to, 5.) + vec3(.03,.05,.09) * pow(to, 2.)) * exp(-up * 6.5) * (.7 + .8 * cl) * .55 + out1 * uAmb * .10 * (1. - up); } c += (uHaze * .26 + vec3(.008,.008,.014)) * cl * smoothstep(.02,.35,up) * (1. - .55 * up);
       float bolt = uFlash * (.25 + 1.7 * cl * smoothstep(.1,.5,a)); c += bolt * vec3(.36,.44,.68); gl_FragColor = vec4(c, 1.); }` });
   const o = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); o.frustumCulled = false; o.renderOrder = -10; return o;
 }
@@ -28,7 +29,7 @@ export function buildRain(quality) {
         vec3 q = p - dir * L * position.y; vec3 v = q - cameraPosition; float d = length(v); vec3 s = normalize(cross(dir, v)); float w0 = .0055 + .004 * iA.w, w = max(w0, d * uPx * .75); q += s * w * position.x;
         float inside = smoothstep(.5,.40, abs(fract(iA.x + uOff.x - uCen.x / B.x) - .5)) * smoothstep(.5,.40, abs(fract(iA.z + uOff.z - uCen.z / B.z) - .5));
         vec3 l = p - uHeadP; float hd = length(l); float cone = smoothstep(.86,.985, dot(l / max(hd,.1), uHeadD)); 
-        vC = (neonAt(p, 1.) * exp(-max(p.y,0.) * .05) * .62 + skyTone(.3) * 1.7 + vec3(.016,.018,.022) + vec3(1.,.95,.86) * uHead * cone * .55 / (1. + hd * hd * .016)) * min(1., w0 / w) * inside * smoothstep(.6, 2.2, d) * step(iA.w, uAmt); vQ = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); if (p.y < 0.) gl_Position = vec4(2.,2.,2.,1.); }`,
+        vC = (neonAt(p, 1.) * exp(-aground(p) * .05) * .62 + skyTone(.3) * 1.7 + vec3(.016,.018,.022) + vec3(1.,.95,.86) * uHead * cone * .55 / (1. + hd * hd * .016)) * min(1., w0 / w) * inside * smoothstep(.6, 2.2, d) * step(iA.w, uAmt); vQ = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); if (p.y < textureLod(uGroundH, p.xz * uLandInv + .5, 0.).r - .4) gl_Position = vec4(2.,2.,2.,1.); }`,
     frag: 'varying vec3 vC; varying vec2 vQ; void main(){ gl_FragColor = vec4(vC * (1. - abs(vQ.x)) * smoothstep(0.,.25,vQ.y) * smoothstep(1.,.4,vQ.y) * 2.1, 1.); }' });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 20; o.layers.set(1); return o;
 }
@@ -36,8 +37,8 @@ export function buildRain(quality) {
 export function buildSplash(quality) {
   const R = rng(4), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   const a = new Float32Array(quality.splash * 4); for (let i = 0; i < a.length; i++) a[i] = R(); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.instanceCount = quality.splash;
-  const m = mat({ uniforms: RAIN, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vert: `attribute vec4 iA; uniform vec3 uCen; varying vec3 vC; varying vec3 vQ; void main(){ float k = uTime * 3.4 + iA.w * 11., ph = fract(k), id = floor(k); vec2 r = h22(iA.xy * 91.7 + id); vec2 c = uCen.xz; vec2 p2 = c + (fract(r - c / 40.) - .5) * 40.; vec3 p = vec3(p2.x, .01, p2.y);
+  const m = mat({ uniforms: { ...RAIN, uPlane: MIR.uPlane }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vert: `attribute vec4 iA; uniform vec4 uPlane; uniform vec3 uCen; varying vec3 vC; varying vec3 vQ; void main(){ float k = uTime * 3.4 + iA.w * 11., ph = fract(k), id = floor(k); vec2 r = h22(iA.xy * 91.7 + id); vec2 c = uCen.xz; vec2 p2 = c + (fract(r - c / 40.) - .5) * 40.; vec3 p = vec3(p2.x, .02 - (uPlane.x * p2.x + uPlane.z * p2.y + uPlane.w) / uPlane.y, p2.y);
         vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]); float s = .025 + .05 * ph; vec3 q = p + right * position.x * s + vec3(0., position.y * (.02 + .09 * sin(ph * 3.14)), 0.); vC = (neonAt(p, .5) * .8 + skyTone(.3) + headAt(p, vec3(0.,1.,0.)) * .7) * (1. - ph); vQ = vec3(position.xy, ph); gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); }`,
     frag: 'varying vec3 vC, vQ; void main(){ float x = abs(vQ.x), y = vQ.y; float c = exp(-x * x * 9.) * exp(-y * 3.2) * 1.3 + exp(-(x - .55) * (x - .55) * 60. - (y - .55) * (y - .55) * 14.) * .7; gl_FragColor = vec4(vC * c * .8, 1.); }' });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 19; o.layers.set(1); return o;

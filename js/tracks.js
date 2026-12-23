@@ -3,8 +3,10 @@
 
 import { roads, alleyAt, special } from './layout.js';
 import { clamp } from './config.js';
+import { Ribbon } from './ribbon.js';
+import { loops, DIRT, ground } from './world.js';
 
-const DS = 2, V = i => roads[1][i], H = j => roads[0][j];
+const V = i => roads[1][i], H = j => roads[0][j];
 // punti di passaggio
 const n = (i, j) => ({ x: V(i).c, z: H(j).c, i, j });
 const v = (i, z, r) => ({ x: V(i).c, z, r });             // sulla strada verticale i
@@ -67,53 +69,69 @@ function segW(a, c) { // larghezza del tratto fra due punti
   return 0;
 }
 
-export class Ribbon {
-  constructor(way, closed, freeW = 5.2) {
-    const m = way.length, segs = closed ? m : m - 1, W = []; for (let k = 0; k < segs; k++) { const a = way[k], c = way[(k + 1) % m]; W.push(segW(a, c) || (a.x === c.x || a.z === c.z ? (Math.abs(a.x - c.x) + Math.abs(a.z - c.z) > 0 && (a.r === 9 || a.r === 9.5) ? 2.95 : freeW) : freeW)); }
-    const pts = []; // spezzata fitta con archi raccordati
-    const put = (x, z, w) => pts.push([x, z, w]);
-    for (let k = 0; k < m; k++) {
-      const c = way[k]; if (!closed && (k === 0 || k === m - 1)) { put(c.x, c.z, W[Math.min(k, segs - 1)]); continue; }
-      const a = way[(k + m - 1) % m], d = way[(k + 1) % m], w0 = W[(k + segs - 1) % segs], w1 = W[k % segs]; let ux = a.x - c.x, uz = a.z - c.z, vx = d.x - c.x, vz = d.z - c.z; const L0 = Math.hypot(ux, uz) || 1, L1 = Math.hypot(vx, vz) || 1; ux /= L0; uz /= L0; vx /= L1; vz /= L1;
-      const cos = clamp(ux * vx + uz * vz, -1, 1), ang = Math.acos(cos); if (ang > 3.1) { put(c.x, c.z, Math.min(w0, w1)); continue; }
-      let r = c.r ?? (c.i !== undefined ? cornerR(c, Math.max(w0, w1)) : 14); let T = r / Math.tan(ang / 2); const cap = Math.min(L0, L1) * 0.5 - 0.5; if (T > cap) { T = cap; r = T * Math.tan(ang / 2); }
-      const bx = ux + vx, bz = uz + vz, bl = Math.hypot(bx, bz), cd = r / Math.sin(ang / 2), ox = c.x + bx / bl * cd, oz = c.z + bz / bl * cd, sx = c.x + ux * T, sz = c.z + uz * T, ex = c.x + vx * T, ez = c.z + vz * T; const a0 = Math.atan2(sz - oz, sx - ox); let da = Math.atan2(ez - oz, ex - ox) - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; const st = Math.max(4, Math.ceil(Math.abs(da) * r / 1.2)); for (let q = 0; q <= st; q++) { const t = q / st, A = a0 + da * t; put(ox + Math.cos(A) * r, oz + Math.sin(A) * r, w0 + (w1 - w0) * t); }
-    }
-    // ricampionamento a passo costante
-    const src = closed ? [...pts, pts[0]] : pts; let tot = 0; const cum = [0]; for (let k = 1; k < src.length; k++) { tot += Math.hypot(src[k][0] - src[k - 1][0], src[k][1] - src[k - 1][1]); cum.push(tot); }
-    const N = this.n = closed ? Math.round(tot / DS) : Math.max(2, Math.round(tot / DS) + 1); this.closed = closed; this.len = tot; this.ds = closed ? tot / N : tot / (N - 1); const F = () => new Float32Array(N); this.x = F(); this.z = F(); this.tx = F(); this.tz = F(); this.w = F(); this.y = F(); this.k = F(); let j = 0;
-    for (let q = 0; q < N; q++) { const s = q * this.ds; while (j < cum.length - 2 && cum[j + 1] < s) j++; const t = (s - cum[j]) / Math.max(cum[j + 1] - cum[j], 1e-6); this.x[q] = src[j][0] + (src[j + 1][0] - src[j][0]) * t; this.z[q] = src[j][1] + (src[j + 1][1] - src[j][1]) * t; this.w[q] = src[j][2] + (src[j + 1][2] - src[j][2]) * t; }
-    for (let q = 0; q < N; q++) { const a = this.at(q - 1), c = this.at(q + 1), dx = this.x[c] - this.x[a], dz = this.z[c] - this.z[a], l = Math.hypot(dx, dz) || 1; this.tx[q] = dx / l; this.tz[q] = dz / l; }
-    for (let q = 0; q < N; q++) { const a = this.at(q - 2), c = this.at(q + 2); this.k[q] = (this.tx[c] * this.tz[a] - this.tz[c] * this.tx[a]) / (4 * this.ds); }
-    const mn = this.w.slice(); for (let q = 0; q < N; q++) { let m2 = 99; for (let e = -5; e <= 5; e++) m2 = Math.min(m2, this.w[this.at(q + e)]); mn[q] = m2; } for (let q = 0; q < N; q++) { let s = 0; for (let e = -3; e <= 3; e++) s += mn[this.at(q + e)]; this.w[q] = s / 7; }
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let q = 0; q < N; q++) { x0 = Math.min(x0, this.x[q]); x1 = Math.max(x1, this.x[q]); z0 = Math.min(z0, this.z[q]); z1 = Math.max(z1, this.z[q]); } this.box = [x0 - 14, x1 + 14, z0 - 14, z1 + 14];
+// spezzata fitta con gli incroci raccordati ad arco
+function cityPath(way, closed, freeW = 5.2) {
+  const m = way.length, segs = closed ? m : m - 1, W = []; for (let k = 0; k < segs; k++) { const a = way[k], c = way[(k + 1) % m]; W.push(segW(a, c) || (a.x === c.x || a.z === c.z ? (Math.abs(a.x - c.x) + Math.abs(a.z - c.z) > 0 && (a.r === 9 || a.r === 9.5) ? 2.95 : freeW) : freeW)); }
+  const pts = []; // spezzata fitta con archi raccordati
+  const put = (x, z, w) => pts.push([x, z, w]);
+  for (let k = 0; k < m; k++) {
+    const c = way[k]; if (!closed && (k === 0 || k === m - 1)) { put(c.x, c.z, W[Math.min(k, segs - 1)]); continue; }
+    const a = way[(k + m - 1) % m], d = way[(k + 1) % m], w0 = W[(k + segs - 1) % segs], w1 = W[k % segs]; let ux = a.x - c.x, uz = a.z - c.z, vx = d.x - c.x, vz = d.z - c.z; const L0 = Math.hypot(ux, uz) || 1, L1 = Math.hypot(vx, vz) || 1; ux /= L0; uz /= L0; vx /= L1; vz /= L1;
+    const cos = clamp(ux * vx + uz * vz, -1, 1), ang = Math.acos(cos); if (ang > 3.1) { put(c.x, c.z, Math.min(w0, w1)); continue; }
+    let r = c.r ?? (c.i !== undefined ? cornerR(c, Math.max(w0, w1)) : 14); let T = r / Math.tan(ang / 2); const cap = Math.min(L0, L1) * 0.5 - 0.5; if (T > cap) { T = cap; r = T * Math.tan(ang / 2); }
+    const bx = ux + vx, bz = uz + vz, bl = Math.hypot(bx, bz), cd = r / Math.sin(ang / 2), ox = c.x + bx / bl * cd, oz = c.z + bz / bl * cd, sx = c.x + ux * T, sz = c.z + uz * T, ex = c.x + vx * T, ez = c.z + vz * T; const a0 = Math.atan2(sz - oz, sx - ox); let da = Math.atan2(ez - oz, ex - ox) - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; const st = Math.max(4, Math.ceil(Math.abs(da) * r / 1.2)); for (let q = 0; q <= st; q++) { const t = q / st, A = a0 + da * t; put(ox + Math.cos(A) * r, oz + Math.sin(A) * r, w0 + (w1 - w0) * t); }
   }
-  at(q) { return this.closed ? ((q % this.n) + this.n) % this.n : clamp(q, 0, this.n - 1); }
-  closedDelta(a, b) { let d = a - b; const L = this.len; if (d > L / 2) d -= L; else if (d < -L / 2) d += L; return d; }
-  // proiezione: indice frazionario, scarto laterale (sinistra positiva)
-  locate(x, z, hint, y) {
-    let b = -1, bd = 1e12; const N = this.n, test = q => { const i = this.at(q), dx = x - this.x[i], dz = z - this.z[i]; let d = dx * dx + dz * dz; if (y !== undefined) { const e = y - this.y[i]; if (Math.abs(e) > 2.4) d += e * e * 40; } if (d < bd) { bd = d; b = i; } };
-    if (hint >= 0) for (let e = -14; e <= 14; e++) test(Math.round(hint) + e); if (hint === undefined || hint < 0 || bd > 900) { for (let q = 0; q < N; q += 3) test(q); const c = b; for (let e = -3; e <= 3; e++) test(c + e); }
-    const dx = x - this.x[b], dz = z - this.z[b], f = (dx * this.tx[b] + dz * this.tz[b]) / this.ds, d = dx * this.tz[b] - dz * this.tx[b]; return { i: b, f: clamp(f, -1, 1), d, s: (b + clamp(f, -1, 1)) * this.ds };
-  }
-  sample(s, d = 0) { let q = s / this.ds; if (this.closed) q = ((q % this.n) + this.n) % this.n; else q = clamp(q, 0, this.n - 1.001); const i = Math.floor(q), t = q - i, j = this.at(i + 1), tx = this.tx[i] + (this.tx[j] - this.tx[i]) * t, tz = this.tz[i] + (this.tz[j] - this.tz[i]) * t; return { x: this.x[i] + (this.x[j] - this.x[i]) * t + tz * d, z: this.z[i] + (this.z[j] - this.z[i]) * t - tx * d, y: this.y[i] + (this.y[j] - this.y[i]) * t, yaw: Math.atan2(tx, tz), w: this.w[i] + (this.w[j] - this.w[i]) * t }; }
+  return pts;
+}
+
+// Fuori città: percorsi del mondo aperto, con salite, strapiombi e fondi diversi. Le posizioni sono frazioni del giro.
+const LAND = [
+  { id: 'tengu', jp: '天狗峠', name: 'Passo Tengu', key: 'tengu', laps: 2, stars: 2, sub: 'Tornanti fra i cedri. In cima si vede tutta la città, se hai il tempo di guardare.',
+    items: [{ t: 'pad', f: 0.035 }, { t: 'pad', f: 0.30, side: 0.4 }, { t: 'ball', f: 0.385, kind: 'masso', every: 4.4 }, { t: 'puddle', f: 0.20 }, { t: 'ramp', f: 0.545, h: 1.5 }, { t: 'pad', f: 0.52 }, { t: 'ball', f: 0.665, kind: 'masso', every: 3.9 }, { t: 'pad', f: 0.80 }, { t: 'puddle', f: 0.885 }, { t: 'pad', f: 0.955 }] },
+  { id: 'yuki', jp: '雪嵐', name: 'Bufera', key: 'yuki', laps: 2, stars: 3, grip: 0.86, sub: 'Neve marcia sotto la pioggia: si frena prima, si salta lontano.',
+    items: [{ t: 'pad', f: 0.04 }, { t: 'ball', f: 0.17, kind: 'neve', every: 4.6 }, { t: 'pad', f: 0.255 }, { t: 'ramp', f: 0.285, h: 1.7 }, { t: 'ball', f: 0.455, kind: 'neve', every: 4 }, { t: 'pad', f: 0.565 }, { t: 'pad', f: 0.700 }, { t: 'ramp', f: 0.735, h: 2.3 }, { t: 'pad', f: 0.90, side: -0.4 }] },
+  { id: 'shio', jp: '潮岬', name: 'Capo Marea', key: 'shio', laps: 2, stars: 2, sub: 'Scogliere, ponti sul mare e un faro che ti guarda passare.',
+    items: [{ t: 'pad', f: 0.045 }, { t: 'puddle', f: 0.14 }, { t: 'steam', f: 0.255, side: -0.4 }, { t: 'steam', f: 0.27, side: 0.4, off: 1.5 }, { t: 'pad', f: 0.235 }, { t: 'pad', f: 0.41 }, { t: 'ramp', f: 0.495, h: 1.7 }, { t: 'ball', f: 0.575, kind: 'boa', every: 4.2 }, { t: 'puddle', f: 0.68 }, { t: 'pad', f: 0.76 }, { t: 'ramp', f: 0.94, h: 1.4 }] },
+  { id: 'tanada', jp: '千枚田', name: 'Mille risaie', key: 'tanada', laps: 2, stars: 1, sub: 'Dossi, gradoni e acqua ferma: si sta più in aria che a terra.',
+    items: [{ t: 'pad', f: 0.03 }, { t: 'pad', f: 0.17 }, { t: 'puddle', f: 0.30 }, { t: 'pad', f: 0.355 }, { t: 'ramp', f: 0.455, h: 1.4 }, { t: 'ball', f: 0.545, kind: 'daruma', every: 4.4 }, { t: 'pad', f: 0.63 }, { t: 'puddle', f: 0.72 }, { t: 'ramp', f: 0.80, h: 1.5 }, { t: 'pad', f: 0.90 }] },
+  { id: 'jigoku', jp: '地獄谷', name: 'Valle Inferno', key: 'jigoku', laps: 2, stars: 3, sub: 'Attorno al cratere, fra colate di lava e soffioni che ti sparano in aria.',
+    items: [{ t: 'steam', f: 0.10, side: 0.35 }, { t: 'steam', f: 0.115, side: -0.35, off: 1.3 }, { t: 'pad', f: 0.075 }, { t: 'ball', f: 0.235, kind: 'lava', every: 3.8 }, { t: 'pad', f: 0.30 }, { t: 'ramp', f: 0.43, h: 1.6 }, { t: 'steam', f: 0.52, side: 0.3 }, { t: 'pad', f: 0.585 }, { t: 'ball', f: 0.69, kind: 'lava', every: 4.2 }, { t: 'steam', f: 0.83, side: -0.3 }, { t: 'pad', f: 0.925 }] },
+  { id: 'ryu', jp: '竜の谷', name: 'Gola del drago', key: 'ryu', laps: 2, stars: 3, sub: 'Due ponti sospesi e un orlo senza muretto. Sotto, ottanta metri di niente.',
+    items: [{ t: 'pad', f: 0.035 }, { t: 'pad', f: 0.125 }, { t: 'puddle', f: 0.245 }, { t: 'ramp', f: 0.345, h: 1.5 }, { t: 'pad', f: 0.395 }, { t: 'ball', f: 0.47, kind: 'masso', every: 4.2 }, { t: 'pad', f: 0.565 }, { t: 'ramp', f: 0.715, h: 1.6 }, { t: 'puddle', f: 0.79 }, { t: 'pad', f: 0.91 }] },
+  { id: 'anello', jp: '大環状', name: 'Grande anello', key: 'kasumi', laps: 1, stars: 2, sub: 'Più di sette chilometri attorno alla città, tutti da percorrere a tavoletta.',
+    items: [{ t: 'pad', f: 0.03 }, { t: 'ramp', f: 0.115, h: 1.5 }, { t: 'pad', f: 0.10 }, { t: 'puddle', f: 0.16 }, { t: 'pad', f: 0.24 }, { t: 'ball', f: 0.29, kind: 'palla', every: 3.6 }, { t: 'pad', f: 0.42 }, { t: 'ramp', f: 0.47, h: 1.6 }, { t: 'puddle', f: 0.55 }, { t: 'pad', f: 0.59 }, { t: 'ball', f: 0.69, kind: 'palla', every: 3.4 }, { t: 'pad', f: 0.76 }, { t: 'ramp', f: 0.84, h: 1.6 }, { t: 'pad', f: 0.92 }] }
+].map(d => ({ ...d, land: true }));
+
+// percorso all'incontrario
+function flipped(r) { const o = Object.create(Ribbon.prototype); Object.assign(o, r); const n = r.n; for (const k of ['x', 'z', 'w', 'y', 'k', 'br']) o[k] = Float32Array.from({ length: n }, (_, q) => r[k][(n - q) % n] * (k === 'k' ? -1 : 1)); if (!r.closed) for (const k of ['x', 'z', 'w', 'y', 'br']) o[k] = Float32Array.from(r[k]).reverse(); o.tx = Float32Array.from({ length: n }, (_, q) => -r.tx[r.closed ? (n - q) % n : n - 1 - q]); o.tz = Float32Array.from({ length: n }, (_, q) => -r.tz[r.closed ? (n - q) % n : n - 1 - q]); return o; }
+// dove serve un muretto: ponti, esterno delle curve, qualche tratto davanti ai dirupi. Il resto è aperto, e si può cadere.
+function fences(r, stars = 2) {
+  const n = r.n, thr = -[0.0042, 0.0062, 0.0085][stars - 1]; for (const [W, sd] of [[r.wl, 1], [r.wr, -1]]) { const a = new Uint8Array(n); for (let q = 0; q < n; q++) { let k = 0; for (let e = -4; e <= 12; e += 4) k += r.k[r.at(q + e)] / 5; if (r.br[q] || k * sd < thr || (r.closed && q * r.ds < 40) || q * r.ds > r.len - 70) a[q] = 1; } for (let q = 0; q < n; q++) { let m = 0; for (let e = -9; e <= 9; e++) m = Math.max(m, a[r.at(q + e)]); W[q] = m; } }
 }
 
 export class Track {
   constructor(d, rev) {
-    this.d = d; this.rev = rev; const m = d.way.length; let way = d.way.slice(); if (rev) way = way.reverse(); this.main = new Ribbon(way, true); const M = this.main;
+    this.d = d; this.rev = rev; if (d.land) return this.outside(); const m = d.way.length; let way = d.way.slice(); if (rev) way = way.reverse(); this.main = new Ribbon(cityPath(way, true), true); const M = this.main;
     const spot = (on, f) => { const a = d.way[on], c = d.way[(on + 1) % m], x = a.x + (c.x - a.x) * f, z = a.z + (c.z - a.z) * f; return M.locate(x, z).s; };
     // l'indice 0 del nastro diventa la linea di partenza
     const S0 = spot(...d.start), sh = Math.round(S0 / M.ds); for (const k of ['x', 'z', 'tx', 'tz', 'w', 'y', 'k']) { const A = M[k].slice(); for (let q = 0; q < M.n; q++) M[k][q] = A[(q + sh) % M.n]; }
-    this.cuts = d.cuts.map(c => { let w = c.way.slice(); if (rev) w.reverse(); const r = new Ribbon(w, false, 3); const a = M.locate(r.x[0], r.z[0]), e = M.locate(r.x[r.n - 1], r.z[r.n - 1]); return { r, s0: a.s, s1: e.s < a.s ? e.s + M.len : e.s }; });
+    this.cuts = d.cuts.map(c => { let w = c.way.slice(); if (rev) w.reverse(); const r = new Ribbon(cityPath(w, false, 3), false); const a = M.locate(r.x[0], r.z[0]), e = M.locate(r.x[r.n - 1], r.z[r.n - 1]); return { r, s0: a.s, s1: e.s < a.s ? e.s + M.len : e.s }; });
     this.items = []; const sg = rev ? -1 : 1;
     for (const it of d.items) {
       if (it.t === 'deck') { let a = spot(it.on, it.from), e = spot(it.on, it.to); if (rev) [a, e] = [e, a]; const up = it.up; for (let q = 0; q < M.n; q++) { let s = q * M.ds; if (s < a - 1 && e < a) s += M.len; const E = e < a ? e + M.len : e; if (s < a || s > E) continue; const sm = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }; M.y[q] = it.h * Math.min(sm((s - a) / up), sm((E - s) / up)); M.w[q] = Math.min(M.w[q], 5.6); } this.deck = { a, e, h: it.h }; continue; }
       const s = it.node ? M.locate(V(it.node[0]).c, H(it.node[1]).c).s : spot(it.on, it.f), p = M.sample(s); this.items.push({ ...it, s, d: (it.side || 0) * (p.w - 1.4) * sg, x: p.x, z: p.z, yaw: p.yaw, w: p.w });
     }
-    this.ramps = this.items.filter(i => i.t === 'ramp').map(i => ({ ...i, len: 5 + i.h * 5.5, hw: i.w * (i.half || 1) })); this.pads = this.items.filter(i => i.t === 'pad'); this.puddles = this.items.filter(i => i.t === 'puddle'); this.steam = this.items.filter(i => i.t === 'steam'); this.movers = this.items.filter(i => i.t === 'cross' || i.t === 'ball');
+    this.sort();
     this.line();
   }
+  sort() { this.ramps = this.items.filter(i => i.t === 'ramp').map(i => ({ ...i, len: 5 + i.h * 5.5, hw: i.w * (i.half || 1) })); this.pads = this.items.filter(i => i.t === 'pad'); this.puddles = this.items.filter(i => i.t === 'puddle'); this.steam = this.items.filter(i => i.t === 'steam'); this.movers = this.items.filter(i => i.t === 'cross' || i.t === 'ball'); }
+  outside() { // pista del mondo aperto: il nastro esiste già, si aggiungono ostacoli, scorciatoia e muretti
+    const d = this.d, rev = this.rev, src = loops[d.id], M = this.main = rev ? flipped(src) : flipped(flipped(src)); this.land = true; M.wl = new Uint8Array(M.n); M.wr = new Uint8Array(M.n); fences(M, d.stars);
+    const c = DIRT[d.id]; this.cuts = []; if (c) { const r = rev ? flipped(c) : c; r.wl = new Uint8Array(r.n); r.wr = new Uint8Array(r.n); const a = M.locate(r.x[0], r.z[0]), e = M.locate(r.x[r.n - 1], r.z[r.n - 1]); this.cuts.push({ r, s0: a.s, s1: e.s < a.s ? e.s + M.len : e.s }); }
+    this.items = d.items.map(it => { const s = (rev ? 1 - it.f : it.f) * M.len, p = M.sample(s); return { ...it, s, d: (it.side || 0) * (p.w - 1.4) * (rev ? -1 : 1), x: p.x, z: p.z, y: p.y, yaw: p.yaw, w: p.w }; }); this.sort(); this.line();
+  }
+  // quota sotto un punto qualunque: strada, bordo o terreno
+  floor(w, x, z) { return this.land && w.in < -0.2 ? ground(x, z, this._g ||= {}).y : this.height(w); }
   get len() { return this.main.len; }
   // traiettoria ideale e profilo di velocità per gli avversari
   line() {
@@ -124,7 +142,7 @@ export class Track {
     this.off = o; this.kap = kap;
   }
   // profilo di velocità per un certo carico laterale e frenata
-  speeds(aLat, brake, vmax) { const M = this.main, N = M.n, v = new Float32Array(N); for (let q = 0; q < N; q++) v[q] = Math.min(vmax, Math.sqrt(aLat / Math.max(this.kap[q], 1e-4))); for (let r = 0; r < 2; r++) for (let q = N - 1; q >= 0; q--) { const nx = v[M.at(q + 1)]; v[q] = Math.min(v[q], Math.sqrt(nx * nx + 2 * brake * M.ds)); } return v; }
+  speeds(aLat, brake, vmax) { const M = this.main, N = M.n, v = new Float32Array(N); for (let q = 0; q < N; q++) v[q] = Math.min(vmax, Math.sqrt(aLat / Math.max(this.kap[q], 1e-4))); for (let r = 0; r < 2; r++) for (let q = N - 1; q >= 0; q--) { const nx = v[M.at(q + 1)]; const g = (M.y[M.at(q + 1)] - M.y[q]) / M.ds; v[q] = Math.min(v[q], Math.sqrt(nx * nx + 2 * Math.max(5, brake + 12 * g) * M.ds)); } return v; }
   // posizione di un veicolo: nastro più "interno", scarto, spinta verso la pista
   where(x, z, st) {
     const M = this.main, a = M.locate(x, z, st.i, st.y); st.i = a.i; let best = { r: M, i: a.i, f: a.f, d: a.d, s: a.s, in: M.w[a.i] - Math.abs(a.d), cut: null };
@@ -132,16 +150,16 @@ export class Track {
     best.s = ((best.s % M.len) + M.len) % M.len; return best;
   }
   // quota del suolo in un punto della pista
-  height(p) { const r = p.r, j = r.at(p.i + (p.f >= 0 ? 1 : -1)), a = Math.abs(p.f); let y = r.y[p.i] + (r.y[j] - r.y[p.i]) * a; if (p.cut) return y; for (const m of this.ramps) { let e = p.s - m.s; if (e < -this.len / 2) e += this.len; if (e > this.len / 2) e -= this.len; if (e >= -m.len && e <= 0 && Math.abs(p.d - m.d) < m.hw) { const t = (e + m.len) / m.len; y += m.h * t * (0.55 + 0.45 * t); } } return y; }
+  height(p) { const r = p.r, j = r.at(p.i + (p.f >= 0 ? 1 : -1)), a = Math.abs(p.f); let y = this.land ? r.yAt(p.i + p.f) : r.y[p.i] + (r.y[j] - r.y[p.i]) * a; if (p.cut) return y; for (const m of this.ramps) { let e = p.s - m.s; if (e < -this.len / 2) e += this.len; if (e > this.len / 2) e -= this.len; if (e >= -m.len && e <= 0 && Math.abs(p.d - m.d) < m.hw) { const t = (e + m.len) / m.len; y += m.h * t * (0.55 + 0.45 * t); } } return y; }
   // griglia di partenza
   grid(k) { const row = Math.floor(k / 2), s = -(7 + row * 8.5 + (k % 2) * 3.2), p = this.main.sample(s + this.len); return this.main.sample(s + this.len, (k % 2 ? -1 : 1) * p.w * 0.42); }
   outline(n = 160) { const o = []; for (let q = 0; q < n; q++) { const p = this.main.sample(q / n * this.len); o.push([p.x, p.z]); } return o; }
 }
 
-export const TRACKS = defs();
+export const TRACKS = [...defs(), ...LAND];
 const cache = new Map();
 export function getTrack(id, rev = false) { const k = id + (rev ? '~' : ''); if (!cache.has(k)) cache.set(k, new Track(TRACKS.find(t => t.id === id), rev)); return cache.get(k); }
 
 // Vero se il punto cade sul tracciato di qualche pista: la città lascia libero quello spazio.
-const all = TRACKS.map(t => getTrack(t.id));
+const all = TRACKS.filter(t => !t.land).map(t => getTrack(t.id));
 export function onTrack(x, z, m = 0) { for (const t of all) for (const r of [t.main, ...t.cuts.map(c => c.r)]) { const B = r.box; if (x < B[0] || x > B[1] || z < B[2] || z > B[3]) continue; const p = r.locate(x, z); if (Math.abs(p.d) < r.w[p.i] + m) return true; } return false; }

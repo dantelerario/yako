@@ -6,17 +6,20 @@ import { MAP, SIGNAL_CYCLE } from './config.js';
 export const U = {
   uTime: { value: 0 }, uNeon: { value: null }, uNoise: { value: null }, uMapInv: { value: 1 / MAP },
   uHeadP: { value: new THREE.Vector3() }, uHeadD: { value: new THREE.Vector3(0, 0, 1) }, uHead: { value: 0 },
-  uFlash: { value: 0 }, uHaze: { value: new THREE.Color(0.03, 0.02, 0.05) }, uFogD: { value: 0.0042 }, uInterior: { value: 1 }, uCutH: { value: 9999 }, uTop: { value: 0 }, uCount: { value: -1 }
+  uFlash: { value: 0 }, uHaze: { value: new THREE.Color(0.03, 0.02, 0.05) }, uFogD: { value: 0.0042 }, uInterior: { value: 1 }, uCutH: { value: 9999 }, uTop: { value: 0 }, uCount: { value: -1 },
+  uLand: { value: null }, uGroundH: { value: null }, uLandInv: { value: 1 / 4400 }, uAmb: { value: new THREE.Color(0, 0, 0) }, uClip: { value: new THREE.Vector4(0, 0, 0, 1) }
 };
 
 export const COMMON = /* glsl */`
-uniform sampler2D uNeon, uNoise;
-uniform float uTime, uMapInv, uHead, uFlash, uFogD, uInterior, uCutH, uTop, uCount;
-uniform vec3 uHeadP, uHeadD, uHaze;
+uniform sampler2D uNeon, uNoise, uLand, uGroundH;
+uniform float uLandInv, uTime, uMapInv, uHead, uFlash, uFogD, uInterior, uCutH, uTop, uCount;
+uniform vec3 uHeadP, uHeadD, uHaze, uAmb; uniform vec4 uClip;
 float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
-vec3 neonAt(vec3 p, float lod){ vec3 c = textureLod(uNeon, p.xz * uMapInv + .5, lod).rgb; return c / (1. + .85 * max(c.r, max(c.g, c.b))); }
+// dentro la città la sua mappa di luci, fuori quella del mondo
+vec3 neonAt(vec3 p, float lod){ vec2 u = p.xz * uMapInv; vec3 c = max(abs(u.x), abs(u.y)) < .49 ? textureLod(uNeon, u + .5, lod).rgb : textureLod(uLand, p.xz * uLandInv + .5, max(lod - 1., 0.)).rgb; return c / (1. + .85 * max(c.r, max(c.g, c.b))); }
+float aground(vec3 p){ return max(p.y - textureLod(uGroundH, p.xz * uLandInv + .5, 0.).r, 0.); } // altezza da terra
 vec3 skyTone(float up){ return mix(uHaze * .55 + vec3(.004,.006,.012), vec3(.005,.008,.015), smoothstep(-.05,.7,up)) + uFlash * vec3(.35,.42,.6); }
 vec3 headAt(vec3 p, vec3 n){
   vec3 L = p - uHeadP; float d = length(L); L /= max(d, .01);
@@ -25,9 +28,9 @@ vec3 headAt(vec3 p, vec3 n){
 }
 // luce incidente su una superficie: neon della zona, cielo, lampi, fari del giocatore
 vec3 lightAt(vec3 p, vec3 n){
-  float hf = exp(-max(p.y, 0.) * .055);
+  float hf = exp(-aground(p) * .055);
   vec3 a = neonAt(p + n * 3.5, 1.5) * hf * .56 + neonAt(p + n * 14., 4.) * (.07 + .18 * hf);
-  return a + skyTone(n.y) * (.75 + .6 * n.y) + headAt(p, n);
+  return a + skyTone(n.y) * (.75 + .6 * n.y) + uAmb * (.62 + .38 * n.y) + headAt(p, n);
 }
 // ambiente riflesso dalle superfici lucide
 vec3 envAt(vec3 p, vec3 r){
@@ -207,7 +210,7 @@ export function propMaterial(extra = {}) {
     frag: /* glsl */`
       varying vec3 vP, vN, vC; varying float vE;
       void main(){
-        if (vP.y > uCutH + 1.6) discard;
+        if (vP.y > uCutH + 1.6 || dot(vec4(vP, 1.), uClip) < 0.) discard;
         vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), V = normalize(cameraPosition - vP);
         float fr = .04 + .5 * pow(1. - max(dot(V, N), 0.), 4.);
         vec3 col = vC * lightAt(vP, N) * 1.3 + envAt(vP, reflect(-V, N)) * fr * .5 + vC * vE;

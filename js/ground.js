@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { mat } from './shaders.js';
 import { roads, blocks, bounds, N, RIM_SW } from './layout.js';
 
+// uniform condivisi fra asfalto di città e strade del mondo
+export const MIR = { uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uTaps: { value: 5 }, uPlane: { value: new THREE.Vector4(0, 1, 0, 0) } };
 export const REFLECT_LAYER = 1; // oggetti visibili solo nel passaggio principale
 
 function stopTexture() {
@@ -47,7 +49,7 @@ export function buildGround(quality) {
     slab(b.outer, b.kind === 'city' ? 2 : b.kind === 'plaza' ? 5 : 6);
     if (b.alley) flat(b.alley.x0, b.alley.x1, b.alley.z0, b.alley.z1, 0.158, b.alley.axis, b.alley.c, b.alley.w / 2, 4);
   }
-  const B = bounds, s = 700;
+  const B = bounds, s = 101;
   slab({ x0: B.x0 - s, x1: B.x1 + s, z0: B.z0 - s, z1: B.z0 }, 2); slab({ x0: B.x0 - s, x1: B.x1 + s, z0: B.z1, z1: B.z1 + s }, 2);
   slab({ x0: B.x0 - s, x1: B.x0, z0: B.z0, z1: B.z1 }, 2); slab({ x0: B.x1, x1: B.x1 + s, z0: B.z0, z1: B.z1 }, 2);
 
@@ -55,7 +57,7 @@ export function buildGround(quality) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('aInf', new THREE.Float32BufferAttribute(inf, 4)); g.setAttribute('aLen', new THREE.Float32BufferAttribute(len, 1)); g.setIndex(idx);
 
-  const uniforms = { uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uStop: { value: stopTexture() }, uTaps: { value: quality.taps } };
+  MIR.uTaps.value = quality.taps; const uniforms = { ...MIR, uStop: { value: stopTexture() } };
   const m = mat({
     uniforms, side: THREE.DoubleSide,
     vert: /* glsl */`
@@ -162,14 +164,13 @@ class Mirror {
     this.rt?.dispose();
     this.rt = new THREE.WebGLRenderTarget(Math.max(64, w | 0), Math.max(64, h | 0), { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: true });
   }
-  render(renderer, scene, camera, uniforms) {
+  render(renderer, scene, camera, uniforms, P = null) { // P: { x, y, z, n } punto e normale del piano, altrimenti il suolo della città
     const c = this.cam; camera.updateMatrixWorld();
     this.p.setFromMatrixPosition(camera.matrixWorld);
     this.look.set(0, 0, -1).transformDirection(camera.matrixWorld); this.up.set(0, 1, 0).transformDirection(camera.matrixWorld);
     // camera specchiata rispetto a y=0, con l'alto ribaltato per restare destrorsa
-    c.position.set(this.p.x, -this.p.y, this.p.z);
-    c.up.set(-this.up.x, this.up.y, -this.up.z);
-    c.lookAt(this.p.x + this.look.x, -(this.p.y + this.look.y), this.p.z + this.look.z);
+    const n = this.n ||= new THREE.Vector3(); if (P) n.copy(P.n); else n.set(0, 1, 0); const d = P ? -(n.x * P.x + n.y * P.y + n.z * P.z) : 0, k = -2 * (this.p.dot(n) + d); uniforms.uPlane.value.set(n.x, n.y, n.z, d);
+    c.position.copy(this.p).addScaledVector(n, k); this.look.addScaledVector(n, -2 * this.look.dot(n)); this.up.addScaledVector(n, -2 * this.up.dot(n)).negate(); c.up.copy(this.up); c.lookAt(this.look.add(c.position));
     c.near = camera.near; c.far = 520; c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     c.updateMatrixWorld(true); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.layers.set(0);
     uniforms.uReflM.value.copy(this.bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);

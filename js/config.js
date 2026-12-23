@@ -86,12 +86,19 @@ export const DISTRICTS = {
     jp: '大団地', name: 'Danchi', sub: 'i casermoni senza fine',
     pal: [0x7affd0, 0xffe0a0, 0x5ab0ff, 0xff6a7a, 0xd0ff70], lamp: 0xc8ffe8,
     h: [38, 62], tower: 0.15, towerH: [70, 96], signs: 0.22, fac: [1, 1, 2], lit: 0.46, haze: 0x12302c
-  }
+  },
+  // ---- fuori città: amb = chiarore del cielo, fog = foschia
+  tengu: { jp: '天狗峠', name: 'Passo Tengu', sub: 'la montagna dei cedri', pal: [0xff5a2a, 0xffb84a, 0xff2d5a, 0x58ffc4, 0xffe0a0], lamp: 0xffb060, haze: 0x2a2238, amb: 0x2c3448, top: 1.8, fog: 0.0019, land: 1 },
+  yuki: { jp: '雪国', name: 'Yukiguni', sub: 'la neve sotto la pioggia', pal: [0x7fe0ff, 0xff4fa0, 0xe8f4ff, 0x4a7aff, 0xffd27a], lamp: 0xd8ecff, haze: 0x26344e, amb: 0x323e54, top: 0, fog: 0.0021, land: 1 },
+  shio: { jp: '潮岬', name: 'Capo Marea', sub: 'dove la città finisce nel mare', pal: [0x2fe6ff, 0xffa52a, 0x35ffb0, 0xff4a5e, 0xf2ff5a], lamp: 0xffc070, haze: 0x103044, amb: 0x24384a, top: 1, fog: 0.0017, land: 1 },
+  tanada: { jp: '千枚田', name: 'Tanada', sub: 'le mille risaie', pal: [0xff7ad0, 0xffe04a, 0x7affd0, 0xff5a2a, 0x8fd4ff], lamp: 0xffc890, haze: 0x2a2a44, amb: 0x2e3a4c, top: 0.7, fog: 0.0018, land: 1 },
+  jigoku: { jp: '地獄谷', name: 'Jigokudani', sub: 'il vulcano che non dorme', pal: [0xff4a12, 0xffa01a, 0xff2350, 0xffd27a, 0xb04cff], lamp: 0xff8a40, haze: 0x46200f, amb: 0x442c26, top: 2.4, fog: 0.0019, land: 1 },
+  ryu: { jp: '竜の谷', name: 'Ryū no tani', sub: 'la gola del drago', pal: [0x19e3ff, 0xb35cff, 0x35ff9e, 0xff3b6a, 0xfff04a], lamp: 0xbfe0ff, haze: 0x1a2a48, amb: 0x2a3650, top: 1.1, fog: 0.0019, land: 1 }
 };
 
 // Preimpostazioni grafiche
 export const QUALITY = {
-  low:    { far: 170, mir: 60, label: 'Bassa',  scale: 0.75, msaa: 0, reflect: 0.3, rain: 3500,  splash: 350,  cars: 40, people: 70,  bloom: 5, taps: 3, interior: 0, atlas: 0.5 },
-  medium: { far: 250, mir: 90, label: 'Media',  scale: 1.0,  msaa: 2, reflect: 0.45, rain: 8000,  splash: 900,  cars: 58, people: 140, bloom: 6, taps: 5, interior: 1, atlas: 1 },
-  high:   { far: 300, mir: 120, label: 'Alta',   scale: 1.5,  msaa: 4, reflect: 0.6, rain: 13000, splash: 1500, cars: 72, people: 200, bloom: 6, taps: 7, interior: 1, atlas: 1 }
+  low:    { land: 300, far: 170, mir: 60, label: 'Bassa',  scale: 0.75, msaa: 0, reflect: 0.3, rain: 3500,  splash: 350,  cars: 40, people: 70,  bloom: 5, taps: 3, interior: 0, atlas: 0.5 },
+  medium: { land: 480, far: 250, mir: 90, label: 'Media',  scale: 1.0,  msaa: 2, reflect: 0.45, rain: 8000,  splash: 900,  cars: 58, people: 140, bloom: 6, taps: 5, interior: 1, atlas: 1 },
+  high:   { land: 660, far: 300, mir: 120, label: 'Alta',   scale: 1.5,  msaa: 4, reflect: 0.6, rain: 13000, splash: 1500, cars: 72, people: 200, bloom: 6, taps: 7, interior: 1, atlas: 1 }
 };

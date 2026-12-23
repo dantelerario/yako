@@ -1,6 +1,7 @@
 // Traffico: corsie a sinistra, semafori, svolte, distanza di sicurezza, clacson, urti.
 
 import * as THREE from 'three';
+import { ways } from './world.js';
 import { rng, clamp, damp, signalState, wrapAngle, lerp } from './config.js';
 import { roads, node, nodes, laneOffset, N, bounds, onRoad } from './layout.js';
 import { TYPES, carInstances, carLights } from './cars.js';
@@ -94,6 +95,17 @@ export class Traffic {
       this.touch(c, player, dx, dz, D, ps, pc);
     }
   }
+  // fuori città poche auto seguono le strade panoramiche, tenendo la sinistra
+  rural(dt, player, on) {
+    const px = player.pos.x, pz = player.pos.z, ps = Math.sin(player.yaw), pc = Math.cos(player.yaw), want = on ? Math.min(18, this.max >> 1) : 0; this.cars.forEach((c, i) => {
+      if (i >= want) { c.ok = false; c.rw = null; c.x = c.z = 9999; return; } let d = Math.hypot(c.x - px, c.z - pz);
+      if (!c.rw || !c.ok || d > 420) { this.dress(c); c.ok = false; c.rw = null; for (let k = 0; k < 14 && !c.ok; k++) { const r = ways[Math.floor(R() * ways.length)]; if (r.kind === 'sterrato' || r.id.startsWith('bivio')) continue; const q = Math.floor(R() * r.n), e = Math.hypot(r.x[q] - px, r.z[q] - pz); if (e < (c.seen ? 210 : 70) || e > 400) continue; c.rw = r; c.rd = R() < 0.5 ? 1 : -1; c.rs = q * r.ds; c.cruise = R.range(13, 20); c.v = c.cruise; c.ok = true; c.free = c.blink = 0; c.haz = 0; c.back = null; } c.seen = true; if (!c.ok) { c.x = c.z = 9999; return; } }
+      const r = c.rw; if (c.free > 0) { c.free -= dt; const f = Math.exp(-2.6 * dt); c.vx *= f; c.vz *= f; c.w *= Math.exp(-3 * dt); c.x += c.vx * dt; c.z += c.vz * dt; c.yaw += c.w * dt; c.brake = 1; c.haz = 1; if (c.free <= 0) { c.back = { x: c.x, z: c.z, yaw: c.yaw, t: 0 }; c.rs = r.locate(c.x, c.z).s; c.v = 0; c.haz = 0; } }
+      else { let gap = 200; const f0 = Math.sin(c.yaw), f1 = Math.cos(c.yaw), see = (ox, oz, m) => { const ex = ox - c.x, ez = oz - c.z, f = ex * f0 + ez * f1; if (f > 0 && f < 60 && Math.abs(ex * f1 - ez * f0) < 2) gap = Math.min(gap, f - m); }; see(px, pz, 5); for (const o of this.cars) if (o !== c && o.ok && o.rd === c.rd) see(o.x, o.z, 5.5); const q = Math.round(c.rs / r.ds); let k = 0; for (let e = 0; e < 24; e += 4) k = Math.max(k, Math.abs(r.k[r.at(q + e * c.rd)])); const tv = Math.min(c.cruise, Math.sqrt(6 / Math.max(k, 1e-3)), Math.max(0, (gap - 3) * 0.7)); c.brake = tv < c.v - 0.6 ? 1 : 0; c.v += clamp(tv - c.v, -8 * dt, 3 * dt); c.rs += c.rd * c.v * dt; if (r.closed) c.rs = (c.rs + r.len) % r.len; else if (c.rs < 4 || c.rs > r.len - 4) { c.ok = false; return; } const p = r.sample(c.rs, 2.5 * c.rd); c.x = p.x; c.z = p.z; c.yaw = c.rd > 0 ? p.yaw : p.yaw + Math.PI; c.vx = f0 * c.v; c.vz = f1 * c.v; }
+      const Q = c.rs / r.ds; c.y = r.yAt(clamp(Q, 1, r.n - 2)); c.sl = c.rd * (r.y[r.at(Math.round(Q) + 2)] - r.y[r.at(Math.round(Q) - 2)]) / (4 * r.ds); const dx = c.x - px, dz = c.z - pz; d = Math.hypot(dx, dz); if (Math.abs(player.y - c.y) < 1.6) this.touch(c, player, dx, dz, d, ps, pc);
+    });
+  }
+  calm() { for (const c of this.cars) { c.rw = null; c.seen = false; c.ok = false; c.y = c.sl = 0; c.x = c.z = 9999; } }
   oncoming(a) { for (const o of this.cars) { if (!o.ok || o === a || o.mode !== 'lane' || o.axis !== a.axis || o.road !== a.road || o.dir === a.dir) continue; const d = (o.s - a.s) * a.dir; if (d > 0 && d < 34 && o.v > 1.5) return true; } return false; }
   // contatto tra rettangoli, risolto con l'asse di separazione minimo
   touch(c, p, dx, dz, D, ps, pc) {
@@ -111,7 +123,7 @@ export class Traffic {
     const cnt = TYPES.map(() => 0), L = this.lights; let n = 0;
     for (const c of this.cars) { if (!c.ok) continue; let x = c.x, z = c.z, yaw = c.yaw; if (c.back) { c.back.t += dt / 1.4; const t = Math.min(1, c.back.t), k = t * t * (3 - 2 * t); x = lerp(c.back.x, c.x, k); z = lerp(c.back.z, c.z, k); yaw = c.back.yaw + wrapAngle(c.yaw - c.back.yaw) * k; if (t >= 1) c.back = null; }
       if ((x - ex) * fx + (z - ez) * fz < -9) continue;
-      const T = TYPES[c.type], m = this.meshes[c.type], i = cnt[c.type]++, y = c.free > 0 ? (onRoad(x, z) ? 0 : 0.15) : 0; this.e.set(c.brake * 0.012, yaw, 0); this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e), this.one); m.setMatrixAt(i, this.m); const g = m.geometry.attributes; g.iPaint.setXYZW(i, c.paint[0], c.paint[1], c.paint[2], c.seed); g.iState.setXYZW(i, c.brake, c.haz ? (Math.floor(performance.now() / 350) % 2 ? 1 : -1) : c.blink, 1, 0); L.set(n++, x, y, z, yaw, T.L / 2, T.W / 2, c.brake, 1, T.yh, T.yt, null, 0); }
+      const T = TYPES[c.type], m = this.meshes[c.type], i = cnt[c.type]++, y = c.rw ? c.y : c.free > 0 ? (onRoad(x, z) ? 0 : 0.15) : 0, sl = c.rw ? c.sl || 0 : 0; this.e.set(c.brake * 0.012 - Math.atan(sl), yaw, 0); this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e), this.one); m.setMatrixAt(i, this.m); const g = m.geometry.attributes; g.iPaint.setXYZW(i, c.paint[0], c.paint[1], c.paint[2], c.seed); g.iState.setXYZW(i, c.brake, c.haz ? (Math.floor(performance.now() / 350) % 2 ? 1 : -1) : c.blink, 1, 0); L.set(n++, x, y, z, yaw, T.L / 2, T.W / 2, c.brake, 1, T.yh, T.yt, null, 0, sl, 0); }
     this.meshes.forEach((m, i) => { m.count = cnt[i]; if (cnt[i]) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iPaint.needsUpdate = m.geometry.attributes.iState.needsUpdate = true; } });
     L.commit(n); void player; void neon; void neonI; void lampsOn;
   }

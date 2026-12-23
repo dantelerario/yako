@@ -166,7 +166,7 @@ for (let i = 0; i < N - 1; i++) for (let j = 0; j < N - 1; j++) {
 }
 
 // Corona esterna: cortina continua che chiude la mappa.
-export const RIM_SW = 3.3;
+export const RIM_SW = 3.3, EXITS = [4, 8];
 {
   const dep = 46, b = bounds, s = RIM_SW;
   const near = (x, z) => {
@@ -192,7 +192,10 @@ export const RIM_SW = 3.3;
       if (side === 'n') front.z1 = rect.z0 + depthFront;
       if (side === 'e') front.x0 = rect.x1 - depthFront;
       if (side === 'w') front.x1 = rect.x0 + depthFront;
-      fillRect(front, { [side]: 1 }, D, { i: -1, j: -1, D, key, kind: 'rim' });
+      // varchi: i viali 4 e 8 escono dalla città su tutti i lati
+      const p0 = ax === 'x' ? 'x0' : 'z0', p1 = ax === 'x' ? 'x1' : 'z1'; let parts = [front];
+      for (const i of EXITS) { const r = roads[ax === 'x' ? 1 : 0][i], g0 = r.c - r.hw - 3.4, g1 = r.c + r.hw + 3.4; parts = parts.flatMap(q => q[p1] <= g0 || q[p0] >= g1 ? [q] : [{ ...q, [p1]: g0 }, { ...q, [p0]: g1 }].filter(t => t[p1] - t[p0] > 4)); }
+      for (const q of parts) fillRect(q, { [side]: 1, ...(q === front ? {} : ax === 'x' ? { e: 1, w: 1 } : { n: 1, s: 1 }) }, D, { i: -1, j: -1, D, key, kind: 'rim' });
     }
   }
 }
@@ -206,6 +209,7 @@ export const skyline = [];
     const half = (bounds.x1 - bounds.x0) / 2, m = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     const x = Math.cos(a) / m * half * r, z = Math.sin(a) / m * half * r;
     if (Math.abs(x) < half + 62 && Math.abs(z) < half + 62) continue;
+    if (Math.max(Math.abs(x), Math.abs(z)) > 800 || EXITS.some(i => Math.abs(x - roads[1][i].c) < 46 && Math.abs(z) > half || Math.abs(z - roads[0][i].c) < 46 && Math.abs(x) > half)) continue;
     skyline.push({ x, z, w: S.range(22, 46), d: S.range(22, 46), h: S.range(50, 230) * (0.7 + S() * 0.6), seed: S(), lit: S.range(0.15, 0.4), fac: S.pick([0, 5, 1, 0]) });
   }
 }
@@ -347,3 +351,4 @@ export function curbSpot(rand, minD, maxD, fx, fz) {
 
 export const alleyAt = (i, j) => blocks[i * (N - 1) + j].alley;
 export const special = kind => blocks.find(b => b.kind === kind);
+for (const s of skyline) addCollider({ x0: s.x - s.w / 2, x1: s.x + s.w / 2, z0: s.z - s.d / 2, z1: s.z + s.d / 2 });
