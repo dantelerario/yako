@@ -1,6 +1,6 @@
 // La gara: griglia, semaforo, giri, posizioni, avversari, eliminazione, cronometro.
 
-import { clamp, wrapAngle, rng } from './config.js';
+import { clamp, wrapAngle, rng, lerp } from './config.js';
 import { getTrack } from './tracks.js';
 import { Vehicle, bump, moverState, draftOf } from './player.js';
 import { bodies, COST, DUR, REARM } from './traps.js';
@@ -70,9 +70,12 @@ export class Race {
   }
   // aiuto per chi guida col pollice: accompagna lo sterzo lungo la strada e alza il piede prima delle curve strette. Chi sterza decide sempre
   assist(r, i) {
-    const T = this.track, M = T.main, v = r.v, W = v.W, k = i.help, sp = Math.max(0, v.speed); if (!W || W.cut || this.drift || i.hand || i.brake || v.drift > 0.25 || sp < 7 || r.wrong > 0) return i; const g = T.d.grip || 1, P = r.prof ||= T.speeds(v.S.g * 0.86 * g, 13 * g, v.S.v * 1.3), o = { ...i };
+    const T = this.track, M = T.main, v = r.v, W = v.W, k = i.help, sp = Math.max(0, v.speed); if (!W || W.cut || this.drift || i.hand || v.drift > 0.25 || sp < 7 || r.wrong > 0) return i; const g = T.d.grip || 1, P = r.prof ||= T.speeds(v.S.g * 0.86 * g, 13 * g, v.S.v * 1.3), o = { ...i };
     const d = clamp(W.d, 1.5 - M.w[W.i], M.w[W.i] - 1.5), p = M.sample(W.s + 6 + sp * 0.40, d * 0.8), a = clamp(wrapAngle(Math.atan2(p.x - v.pos.x, p.z - v.pos.z) - v.yaw) * 3 - v.yawV * 0.10, -1, 1), u = Math.abs(i.steer), same = a * i.steer >= 0; o.steer = clamp(i.steer + a * k * (same ? 1 - u : Math.max(0, 1 - 2.2 * u)), -1, 1);
-    const top = P[M.at(Math.round((W.s + sp * 0.16) / M.ds))] * (1.22 - 0.16 * k); if (sp > top + 1 && !i.boost) { o.throttle = 0; if (sp > top + 3) o.brake = clamp((sp - top - 2) / 8, 0, 0.35 + 0.55 * k); } return o;
+    const q = Math.min(1, k * 1.4), lat = v.vel.x * M.tz[W.i] - v.vel.z * M.tx[W.i], T1 = 0.6, dr = lat * T1 + 0.5 * (v.yawV * sp - M.k[W.i] * sp * sp) * T1 * T1; // dove sarà di lato fra poco
+    if (i.dig && u > 0.5 && same) o.steer = Math.sign(i.steer) * Math.min(1, lerp(1, Math.abs(a) * 1.5 + 0.30, q)); // coi tasti: mai più sterzo di quanto serve alla curva
+    for (const e of [-1, 1]) { const left = M.w[W.i] - v.S.hw - e * (W.d + dr); if (left < 1) o.steer = lerp(o.steer, -e, q * clamp((1 - left) / 2.4, 0, 0.9)); } // sta per finire contro il bordo: lo scosta
+    const top = P[M.at(Math.round((W.s + sp * 0.22) / M.ds))] * lerp(1.22, 1.0, q); if (sp > top + 1) { o.throttle = 0; o.boost = false; if (sp > top + lerp(3, 1.5, q)) o.brake = Math.max(i.brake, clamp((sp - top - 1) / 6, 0, 0.35 + 0.65 * q)); } return o;
   }
   // accelerazione: destra e sinistra cambiano corsia, a tenerla ci pensa l'auto
   strip(r, i, dt) {

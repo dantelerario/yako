@@ -43,7 +43,7 @@ export class Touch {
   slide(x) { const u = this.lever.offsetHeight || 64, R = u * 0.86 / clamp(this.set.sens || 1, 0.5, 2); let d = x - this.x0; if (Math.abs(d) > R * 1.08) { this.x0 = x - Math.sign(d) * R * 1.08; d = x - this.x0; } const v = clamp(d / R, -1, 1), a = Math.max(0, Math.abs(v) - 0.05) / 0.95; this.in.t.steer = -Math.sign(v) * Math.pow(a, 1.35); this.knob.style.transform = `translate(${v * u * 0.86}px,0)`; if (Math.abs(v) > 0.3) this.seen |= 1; }
   sync() {
     const k = new Set(); for (const f of this.fingers.values()) if (f.hold) k.add(f.hold.dataset.hold); for (const b of this.holds) { const v = k.has(b.dataset.hold); if (v !== b.classList.contains('on')) { b.classList.toggle('on', v); if (v) this.buzz(8); } }
-    const t = this.in.t; t.throttle = k.has('throttle') ? 1 : 0; t.brake = k.has('brake') ? 1 : 0; t.hand = k.has('hand'); t.boost = k.has('boost'); if (this.kind === 'frecce') { t.steer = (k.has('left') ? 1 : 0) - (k.has('right') ? 1 : 0); if (t.steer) this.seen |= 1; }
+    const t = this.in.t; t.throttle = k.has('throttle') ? 1 : 0; t.brake = k.has('brake') ? 1 : 0; t.hand = k.has('hand'); t.boost = k.has('boost'); t.dig = this.kind === 'frecce'; if (this.kind === 'frecce') { t.steer = (k.has('left') ? 1 : 0) - (k.has('right') ? 1 : 0); if (t.steer) this.seen |= 1; }
   }
 
   // ---- inclinazione: la gravità proiettata sul lato lungo dello schermo, qualunque sia il verso del telefono

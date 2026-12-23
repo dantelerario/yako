@@ -36,7 +36,7 @@ I browser si collegano direttamente fra loro (WebRTC). Per trovarsi usano il ser
 | --- | --- |
 | `W A S D` o frecce | guida |
 | `Spazio` | freno a mano |
-| `Shift` | turbo |
+| `Shift`, `N` o `Invio` | turbo |
 | `E` | cambia marcia: nel rosso è perfetta |
 | `Q` | in gara fa scattare le trappole, in giro libero lampeggia ai rivali |
 | `C` | cambia visuale |

@@ -26,7 +26,7 @@ export class Post {
         if (uLens > .01) { vec3 a = drops(uv, 9., .05), b = drops(uv + .37, 17., .025); off = -(a.xy * .040 + b.xy * .020) * uLens; mk = max(a.z, b.z * .8) * uLens; }
         uv += off; float r2 = dot(c, c); vec2 ca = c * r2 * uCA; 
         vec3 col = vec3(texture2D(tD, uv + ca).r, texture2D(tD, uv).g, texture2D(tD, uv - ca).b);
-        if (uBoost > .01) { vec3 s = vec3(0.); for (int i = 1; i <= 5; i++) s += texture2D(tD, uv - c * r2 * float(i) * .045 * uBoost).rgb; col = mix(col, s / 5., min(1., r2 * 3.2) * uBoost); }
+        if (uBoost > .02) { float e = smoothstep(.05, .42, r2) * uBoost; if (e > .01) { float j = fract(52.9829 * fract(dot(gl_FragCoord.xy, vec2(.06711, .00584)))); vec3 s = min(col, 6.); for (int i = 0; i < 7; i++) s += min(texture2D(tD, uv - c * e * (float(i) + j) * .0085).rgb, 6.); col = mix(col, s / 8., min(1., e * 1.6)); } }
         if (uTilt > .01) { float t = smoothstep(.16, .5, abs(uv.y - .47)) * uTilt; if (t > .01) { vec3 s = col; float w = 1.; for (int i = 0; i < 8; i++) { float a = float(i) * .7854 + .3, r = t * (i < 4 ? .0035 : .0065); s += texture2D(tD, uv + vec2(cos(a), sin(a) * uAspect) * r).rgb; w += 1.; } col = s / w; } }
         vec3 bl = texture2D(tB, uv).rgb; col += bl * uBloom; col *= 1. + mk * .06;
         col *= 1. - r2 * .85; col = tone(col);
