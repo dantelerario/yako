@@ -14,4 +14,6 @@ export const VEHICLES = [
   { id: 'kage', name: 'Kage 09', jp: '影', desc: 'Pattuglia rubata. Le luci funzionano ancora.', price: 16000, v: 48.6, a: 14.4, g: 18.0, m: 1.15, t: 1.1, s: 1.04, k: 7.4, hl: 2.35, hw: 0.9, d: 'a', wf: 0.53, cg: 0.18 },
   { id: 'zero', name: 'Zero-G', jp: '零', desc: 'Senza ruote. Senza scuse.', price: 24000, v: 49.6, a: 14.8, g: 18.4, m: 0.7, t: 1.2, s: 1.1, k: 6.2, hl: 2.1, hw: 0.9, d: 'a', wf: 0.5, cg: 0.08 }
 ];
-export const vehicle = id => VEHICLES.find(v => v.id === id) || VEHICLES[0];
+// la volante: non si compra, la guida solo la polizia
+const VOLANTE = { id: 'volante', name: 'Volante', jp: '警察', desc: '', price: 0, v: 47.5, a: 15.0, g: 18.6, m: 1.25, t: 1.0, s: 1.06, k: 7.6, hl: 2.37, hw: 0.92, d: 'a', wf: 0.53, cg: 0.19 };
+export const vehicle = id => VEHICLES.find(v => v.id === id) || (id === 'volante' ? VOLANTE : VEHICLES[0]);

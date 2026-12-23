@@ -351,4 +351,6 @@ export function curbSpot(rand, minD, maxD, fx, fz) {
 
 export const alleyAt = (i, j) => blocks[i * (N - 1) + j].alley;
 export const special = kind => blocks.find(b => b.kind === kind);
+// posto di polizia sul bordo della piazza: facciata a ovest, verso il viale dove si riparte dopo un arresto
+export const KOBAN = (() => { const I = special('plaza').inner, z = (I.z0 + I.z1) / 2, x0 = I.x0 + 0.1, hz = 4.3, d = 4.4; addCollider({ x0, x1: x0 + d, z0: z - hz, z1: z + hz }); const park = [-1, 1].map(s => ({ x: x0 + 1.7, z: z + s * (hz + 4), yaw: s > 0 ? 0 : Math.PI })); for (const p of park) addCollider({ x0: p.x - 0.92, x1: p.x + 0.92, z0: p.z - 2.35, z1: p.z + 2.35 }); return { x: x0, z, hz, d, h: 3.5, park, road: roads[1][5].c, out: { x: roads[1][5].c + Math.abs(laneOffset(roads[1][5], 0)), z: z - 3, yaw: 0 } }; })();
 for (const s of skyline) addCollider({ x0: s.x - s.w / 2, x1: s.x + s.w / 2, z0: s.z - s.d / 2, z1: s.z + s.d / 2 });

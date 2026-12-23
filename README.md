@@ -18,6 +18,8 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 - **Online fino a 8**, con un codice di quattro caratteri, e **in due sullo stesso PC** a schermo diviso
 - **Cinque visuali**: dall'alto, inseguimento, larga, cofano, paraurti, più la camera da film
 - **Mondo aperto** di circa 4 x 4 km: la città con dieci quartieri al centro, sei territori attorno, traffico, passanti, consegne con richieste dei clienti, rivali da sfidare a barra dello spirito, nove tratti cronometrati e pilota automatico
+- **Polizia**: chi investe un passante viene ricercato, da una a tre volanti. Si seminano restando fuori vista; se ti bloccano finisci al posto di polizia e paghi la multa
+- **Auto solide**: gli urti sono controllati 120 volte al secondo fra tutte le auto, e il traffico agli incroci si dà la precedenza
 - **Guida** con aderenza calcolata per asse, trasferimento di carico, sospensioni, trazione anteriore, posteriore o integrale
 - **Fatto anche per il telefono**: comandi per i pollici, schermo intero, installabile sulla schermata Home e giocabile senza rete
 - Radio con cinque brani synth originali
@@ -80,6 +82,7 @@ npx serve .
 | `js/race.js` | griglia, giri, posizioni, avversari, regole di ogni modalità |
 | `js/traps.js`, `js/trapview.js` | trappole e imprevisti: movimento e aspetto |
 | `js/roam.js` | rivali e tratti cronometrati del mondo libero |
+| `js/police.js` | volanti, inseguimento, arresto |
 | `js/tuning.js`, `js/cover.js` | elaborazioni, voto, copertine |
 | `js/net.js` | stanze e sincronizzazione online |
 | `js/vehicles.js`, `js/cars.js`, `js/fleet.js`, `js/player.js` | numeri, modelli e dinamica di guida dei mezzi |

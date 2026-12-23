@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { rng, MAP, hex, DISTRICTS } from './config.js';
-import { roads, blocks, buildings, skyline, nodes, bounds, alleys, posts, addCollider, onRoad, RAIL, N, districtAt } from './layout.js';
+import { KOBAN, roads, blocks, buildings, skyline, nodes, bounds, alleys, posts, addCollider, onRoad, RAIL, N, districtAt } from './layout.js';
 import { FACADE } from './textures.js';
 import { buildingMaterial, signMaterial, propMaterial, mat } from './shaders.js';
 import { Bag } from './bag.js';
@@ -12,6 +12,8 @@ const CH = 7, CS = MAP / CH;
 const chunkOf = (x, z) => { const a = Math.min(CH - 1, Math.max(0, Math.floor((x + MAP / 2) / CS))), b = Math.min(CH - 1, Math.max(0, Math.floor((z + MAP / 2) / CS))); return a * CH + b; };
 const NRM = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
 
+// scritta a pixel presa dal carattere a punti: righe di 0 e 1
+function pixels(t) { const c = document.createElement('canvas'), n = [...t].length, W = /[a-z]/i.test(t) ? n * 8 : n * 16; c.width = W; c.height = 16; const g = c.getContext('2d', { willReadFrequently: true }); g.font = '16px "DotGothic16",monospace'; g.textBaseline = 'top'; g.fillStyle = '#fff'; g.fillText(t, 0, 0); const d = g.getImageData(0, 0, W, 16).data; return Array.from({ length: 16 }, (_, y) => Array.from({ length: W }, (_, x) => (d[(y * W + x) * 4 + 3] > 120 ? '1' : '0')).join('')); }
 export function buildCity({ facade, atlas, reg }) {
   const R = rng(1987), group = new THREE.Group();
   const chunks = Array.from({ length: CH * CH }, () => ({ b: [], s: [], bag: new Bag(), sig: new Bag(), top: 10 }));
@@ -188,7 +190,7 @@ export function buildCity({ facade, atlas, reg }) {
         const step = r.avenue ? 27 : 31, n = Math.max(1, Math.round((s1 - s0) / step)), poles = [];
         for (let q = 0; q <= n; q++) {
           const s = s0 + (s1 - s0) * (q / n), [x, z] = curb(a, r, side, s, 0.55), D = DISTRICTS[districtAt(...curb(a, r, side, s, 9))], bag = bagAt(x, z), inX = a === 1 ? -side : 0, inZ = a === 0 ? -side : 0;
-          if (!free(x, z, 0.35)) continue; const lampHere = r.avenue || (q + (side > 0 ? 1 : 0)) % 2 === 0; bag.setKind();
+          if (!free(x, z, 0.35) || (Math.abs(z - KOBAN.z) < KOBAN.hz + 1 && Math.abs(x - KOBAN.x) < 6)) continue; const lampHere = r.avenue || (q + (side > 0 ? 1 : 0)) % 2 === 0; bag.setKind();
           if (lampHere) {
             const H = r.avenue ? 8.8 : 6.2, arm = r.avenue ? 2.5 : 1.5; bag.cyl(x, 0.15, z, 0.1, 0.07, H, 0x3b3f45, 0, 6, false); bag.beam([x, H, z], [x + inX * arm, H + 0.35, z + inZ * arm], 0.09, 0x3b3f45);
             const lx = x + inX * arm, lz = z + inZ * arm, c = hex(D.lamp); bag.box(lx, H + 0.24, lz, inX ? 0.9 : 0.32, 0.12, inZ ? 0.9 : 0.32, 0x24272c); bag.box(lx, H + 0.2, lz, inX ? 0.8 : 0.26, 0.05, inZ ? 0.8 : 0.26, D.lamp, 7.5, 0, 'nsewb');
@@ -267,6 +269,22 @@ export function buildCity({ facade, atlas, reg }) {
     const rx = (PZ.inner.x1 - PZ.inner.x0) / 2 - 5, rz = (PZ.inner.z1 - PZ.inner.z0) / 2 - 5;
     for (let k = 0; k < 22; k++) { const a = k / 22 * 6.283 + 0.14, m = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))); const x = pc.x + Math.cos(a) / m * rx, z = pc.z + Math.sin(a) / m * rz; if (Math.abs(x - pc.x) < 5 || Math.abs(z - pc.z) < 5) continue; sakura(x, z, R.range(1, 1.45)); posts.push({ x, z, r: 0.4 }); }
     for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283 + 0.3, x = pc.x + Math.cos(a) * 12.5, z = pc.z + Math.sin(a) * 12.5; bag.setKind(); bag.box(x, 0.15, z, 2.2, 0.42, 0.6, 0x55504a, 0, -a + Math.PI / 2); }
+  }
+  // ---- posto di polizia
+  {
+    const { x, z, hz, d, h } = KOBAN, bag = bagAt(x + 2, z), W = hz * 2, wall = 0xd4d8dc, dark = 0x1c2027; bag.setKind();
+    bag.box(x + d / 2, 0.15, z, d, 0.14, W, 0x5a5e66); bag.box(x + d - 0.12, 0.29, z, 0.24, h, W, wall); for (const s of [-1, 1]) bag.box(x + d / 2, 0.29, z + s * (hz - 0.12), d, h, 0.24, wall); bag.box(x + d / 2, 0.29 + h, z, d + 1.1, 0.28, W + 1.0, dark); bag.box(x + d / 2, 0.57 + h, z, d + 0.4, 0.5, W + 0.3, 0x2a2f38);
+    // facciata: vetrata, porta aperta, banco con la lampada e un agente al lavoro
+    for (const [a, w] of [[-hz + 0.35, 0.7], [-1.55, 0.22], [0.95, 0.22], [hz - 0.35, 0.7]]) bag.box(x + 0.1, 0.29, z + a, 0.2, h, w, wall); bag.box(x + 0.1, 0.29, z - 2.6, 0.2, 0.9, 2.0, 0x24407a); bag.box(x + 0.1, 0.29, z + 2.3, 0.2, 0.9, 2.6, 0x24407a); bag.box(x + 0.1, 2.75, z, 0.2, h - 2.46, W, wall);
+    bag.box(x + d - 0.27, 0.4, z, 0.05, 2.9, W - 0.6, 0xf2f6ff, 0.9, 0, 'w'); bag.box(x + d / 2, 3.35, z, 1.6, 0.05, 5, 0xffffff, 3.4); bag.box(x + 2.6, 0.29, z + 2.2, 0.7, 1.0, 2.2, 0x6a4a30); bag.box(x + 2.5, 1.29, z + 1.6, 0.3, 0.32, 0.4, 0x7ff7e0, 1.6); bag.cyl(x + 3.2, 0.29, z + 2.5, 0.27, 0.2, 1.05, 0x16264a, 0, 8); bag.ball(x + 3.2, 1.52, z + 2.5, 0.13, 0.16, 0.14, 0xb98d74, 0, 8, 6); bag.box(x + 3.2, 1.62, z + 2.5, 0.34, 0.08, 0.3, 0x101a33);
+    // bacheca dei ricercati, stella dorata e lampada rossa
+    for (let k = 0; k < 6; k++) bag.box(x - 0.012, 1.42 + (k % 2) * 0.62, z - 3.35 + Math.floor(k / 2) * 0.62, 0.02, 0.52, 0.5, [0xf4efe2, 0xe8dcc0, 0xf4efe2][k % 3], 0.35, 0, 'w'), bag.box(x - 0.026, 1.62 + (k % 2) * 0.62, z - 3.35 + Math.floor(k / 2) * 0.62, 0.01, 0.24, 0.24, 0x3a3038, 0, 0, 'w');
+    { const c = bag.col(0xffc04a, 1.1), P = Array.from({ length: 10 }, (_, k) => { const a = k / 10 * 6.2832, r = k % 2 ? 0.17 : 0.42; return [x - 0.16, 4.72 + Math.cos(a) * r, z + Math.sin(a) * r]; }), m = bag.v(x - 0.2, 4.72, z, -1, 0, 0, c), f = bag.count; for (const p of P) bag.v(...p, -1, 0, 0, c); for (let k = 0; k < 10; k++) bag.i.push(m, f + k, f + (k + 1) % 10); }
+    bag.box(x - 0.1, 3.86, z, 0.16, 1.5, W * 0.96, 0x0d1c44); for (const e of [3.86, 5.33]) bag.box(x - 0.2, e, z, 0.04, 0.05, W * 0.96, 0x3f7bff, 5); const px = 0.075, put = (rows, z0, y0, s, col, e) => rows.forEach((r, j) => { let k = 0; while (k < r.length) { if (r[k] !== '1') { k++; continue; } let q = k; while (r[q] === '1') q++; bag.box(x - 0.19, y0 - (j + 1) * s, z0 + (k + q) / 2 * s, 0.03, s * 1.02, (q - k) * s, col, e, 0, 'w'); k = q; } });
+    put(pixels('交番'), z - 3.95, 5.24, px, 0xffffff, 3.2); put(pixels('POLIZIA'), z + 0.95, 5.0, 0.052, 0xffffff, 2.6);
+    bag.beam([x - 0.05, 3.2, z - 0.3], [x - 0.75, 3.2, z - 0.3], 0.07, dark); bag.setKind(3, 0.2); bag.ball(x - 0.8, 3.02, z - 0.3, 0.27, 0.27, 0.27, 0xff1420, 5, 12, 8); bag.setKind();
+    for (const s of [-1, 1]) { bag.setKind(7, s > 0 ? 0.5 : 0); bag.box(x - 0.5, 0.29 + h + 0.28, z + s * (hz + 0.2), 0.3, 0.22, 0.3, s > 0 ? 0xff1a1a : 0x2a5aff, 7); bag.setKind(); }
+    light(x - 1.5, z, 9, [0.75, 0.85, 1], 0.8); light(x - 1, z - 0.3, 6, [1, 0.12, 0.1], 0.7); light(x - 2, z, 13, [0.2, 0.42, 1], 0.45);
   }
   // ---- santuario
   const SH = blocks.find(b => b.kind === 'shrine'), sc = { x: (SH.inner.x0 + SH.inner.x1) / 2, z: (SH.inner.z0 + SH.inner.z1) / 2 };

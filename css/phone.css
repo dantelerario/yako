@@ -64,6 +64,7 @@ html.touch #touch.on{display:block}
 .touch #mission{padding:7px 13px 8px;transform:translateY(-10px)}.touch #mission.show{transform:none}.touch #mission h2{font-size:15px}.touch #mTime{font-size:20px}.touch #mInfo,.touch #mAsk{font-size:13px;line-height:1.3}.touch #mCare{font-size:12px;margin-top:2px}
 .touch #duel{font-size:14px;max-width:440px;gap:2px 10px}.touch #duel i{height:14px}.touch #duel span:nth-of-type(2){font-size:20px;min-width:58px}
 .touch #trial{width:max-content;padding:5px 14px}.touch #trial b{font-size:13px}.touch #trial span{font-size:26px}.touch #trial small{font-size:12px}.touch #duel:not([hidden])~#trial{top:calc(var(--st) + 48px)}
+.touch #heat{left:var(--sl);top:calc(var(--st) + var(--m) + 64px);padding:6px 9px 8px;grid-template-columns:auto repeat(3,11px);gap:4px 6px}.touch #heat b{display:none}.touch #hTxt{font-size:13px}.touch #heat .l{width:11px;height:11px}.touch #heat u{height:5px}
 .touch #zone{right:var(--sr);top:calc(var(--st) + 104px)}.touch #zJp{font-size:34px}.touch #zName{font-size:16px}.touch #zSub{font-size:13px}
 .touch #toasts{top:calc(var(--st) + 58px);max-width:calc(100vw - 2*var(--m) - 60px)}.touch #toasts p{font-size:16px}.touch #toasts .cash{font-size:21px}.touch :not(.racing)>#mission.show~#toasts,.touch #duel:not([hidden])~#toasts{top:calc(var(--st) + 96px)}
 .touch #say,.touch .racing #say{top:auto!important;bottom:calc(var(--sb) + 2px)!important;left:calc(var(--sl) + 3.2*var(--u));right:calc(var(--sr) + 4.1*var(--u));width:auto;transform:translateY(8px)}.touch #say.show,.touch .racing #say.show{transform:none}.touch #sWho{font-size:13px}.touch #sLine,.touch .racing #sLine{font-size:14px;line-height:1.25}
@@ -73,7 +74,7 @@ html.touch #touch.on{display:block}
   .touch #dash,.touch .racing #dash{right:var(--sr);top:calc(var(--st) + 52px)}#tTop{grid-template-columns:repeat(4,44px)}#tTop [data-press=pause]{order:9}#tTop [data-press=camera]{order:8}#tTop #tReset{order:10;grid-column:3/-1}
   .racing~#touch #tTop,.touch #tTop:not(:has([data-press=radio]:not([hidden]))){grid-template-columns:44px 44px}.touch #tTop:not(:has([data-press=radio]:not([hidden]))) #tReset{grid-column:1/-1;margin-top:50px}
   .touch #mission,.touch #duel,.touch #trial{left:var(--sl);right:var(--sr);top:calc(var(--st) + var(--m) + 66px)}.touch #duel:not([hidden])~#trial{top:calc(var(--st) + var(--m) + 116px)}
-  .touch #zone{top:calc(var(--st) + 108px)}.touch #toasts,.touch :not(.racing)>#mission.show~#toasts,.touch #duel:not([hidden])~#toasts{top:calc(var(--st) + var(--m) + 172px);max-width:92vw}
+  .touch #heat{left:auto;right:var(--sr);top:calc(var(--st) + 104px)}.touch #zone{top:calc(var(--st) + 170px)}.touch #toasts,.touch :not(.racing)>#mission.show~#toasts,.touch #duel:not([hidden])~#toasts{top:calc(var(--st) + var(--m) + 172px);max-width:92vw}
   .touch .rh .ch{top:calc(var(--st) + var(--m) + 68px)}.touch .rh .hint{top:calc(var(--st) + var(--m) + 74px)}
   .touch #say,.touch .racing #say{left:var(--sl);right:var(--sr);bottom:calc(var(--sb) + 4.3*var(--u))!important}
   .act{--x:0!important;--y:2.95!important}.shf{--x:1.6!important;--y:2.7!important}.s-tilt .shf{--y:1.62!important}
@@ -124,8 +125,13 @@ html.touch #cName{font-size:22px}html.touch .stat{min-height:20px;font-size:14px
 
 @media (orientation:portrait){html.touch #cars>header{width:auto;right:var(--sr);margin:0;padding:0}html.touch #cars>header h2{text-shadow:0 0 6px #000,0 0 16px #000,0 2px 4px #000}html.touch #cars .back{background:rgba(8,9,15,.8)}}
 
+/* verbale */
+html.touch #bust{padding-bottom:max(10px,env(safe-area-inset-bottom))}html.touch #bList{font-size:15px}html.touch #bList li{padding:3px 0}html.touch #bust>div{gap:6px;padding:14px 18px}html.touch #bust h2{font-size:25px}html.touch #bSay{font-size:14px;line-height:1.3}html.touch #bust em{width:64px;height:64px;font-size:32px;border-width:5px;top:14px}
+@media (orientation:landscape){html.touch #bust{place-items:center end}html.touch #bust>div{width:min(430px,56vw)}}
+
 /* finestre */
 html.touch .over{padding:max(10px,env(safe-area-inset-top)) var(--sr) max(10px,env(safe-area-inset-bottom)) var(--sl)}html.touch .over>div{padding:16px 20px;gap:12px;max-height:100%;overflow:auto;border-top-width:5px}html.touch .over h2{font-size:24px}html.touch .over .go,html.touch .over .alt{font-size:16px;padding:8px 18px}
 html.touch #rTable{font-size:14px}html.touch #rTable td{padding:4px 6px}html.touch #rTable td:nth-child(n+3){font-size:15px}html.touch #rTable small{display:inline;font-size:12px;margin-left:8px}html.touch #results .acts,html.touch #cover .acts{position:sticky;bottom:-16px;background:#0c0d15;padding:8px 0}
 @media (orientation:landscape){html.touch #pause>div{width:min(760px,100%);grid-template-columns:1.15fr 1fr;gap:6px 28px}html.touch #pause h2,html.touch #pause .acts{grid-column:1}html.touch #pause .row{grid-column:2}html.touch #pause .acts:first-of-type{grid-row:2/4}html.touch #pause .row:nth-of-type(1){grid-row:2}html.touch #pause .row:nth-of-type(2){grid-row:3}html.touch #pause .acts:last-child{grid-column:1/-1}html.touch #cover>div{width:auto;grid-template-columns:auto minmax(180px,260px);gap:12px 22px;align-items:center}html.touch #cover canvas{grid-row:1/3;width:auto!important;max-height:calc(100vh - 60px)!important}html.touch #cover .acts{position:static}}
 @media (max-width:430px){html.touch #rTable small{display:block;margin:0}}
+@media (max-height:350px){html.touch #bust>div{padding:8px 16px 10px}html.touch #bust .note,html.touch #bSay{display:none}html.touch #bust em{width:48px;height:48px;font-size:24px;border-width:4px;top:8px}html.touch #bust h2{font-size:22px}html.touch #bList .tot b{font-size:21px}}

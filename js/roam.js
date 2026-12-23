@@ -8,7 +8,7 @@ import { propMaterial } from './shaders.js';
 import { loops, inCity, nearWays } from './world.js';
 import { Ribbon } from './ribbon.js';
 import { cityPath, getTrack } from './tracks.js';
-import { Vehicle, bump, draftOf } from './player.js';
+import { Vehicle, draftOf } from './player.js';
 import { RIVALS } from './race.js';
 
 const R = rng((Date.now() ^ 0x2f6e2b1) >>> 0);
@@ -68,11 +68,16 @@ export class Roam {
   }
   reseat(p) { const v = this.v, x = v.pos.x, z = v.pos.z; let b = null; if (inCity(x, z, 3)) { let bd = 1e9; for (const n of nodes) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; b = { x: n.x, z: n.z, y: 0, yaw: v.yaw }; } } } else nearWays(x, z, (r, i, f, d) => { if (!b || Math.abs(d) < b.d) b = { x: r.x[i], z: r.z[i], y: r.y[i], d: Math.abs(d), yaw: Math.atan2(r.tx[i], r.tz[i]) }; }); if (!b) { this.who = null; if (this.duel) this.end(true); return; } const bo = v.boost; v.place(b.x, b.z, b.yaw, b.y); v.boost = bo; void p; }
 
-  // step: passo fisso della fisica, già scalato da chi chiama
-  update(dt, p, step, calm) {
-    if (!this.on) return; const v = this.v; if (!this.who) { this.wait -= dt; if (this.wait <= 0 && !calm) { this.wait = 3; this.spawn(p); } }
+  // a ogni fotogramma: decide che cosa fa il rivale. La fisica la muove chi chiama, insieme a tutte le altre auto; i comandi, o niente se non c'è
+  plan(dt, p, calm) {
+    if (!this.on) return null; const v = this.v; if (!this.who) { this.wait -= dt; if (this.wait <= 0 && !calm) { this.wait = 3; this.spawn(p); } } if (!this.who) return null;
+    const inp = this.think(dt, p); v.draft += (draftOf(v, p.pos.x, p.pos.z, p.yaw, p.speed) - v.draft) * Math.min(1, dt * 5); return this.who ? inp : null;
+  }
+  // dopo la fisica: distacchi, duello, cronometro
+  after(dt, p) {
+    if (!this.on) return; const v = this.v;
     if (this.who) {
-      const inp = this.think(dt, p); v.draft += (draftOf(v, p.pos.x, p.pos.z, p.yaw, p.speed) - v.draft) * Math.min(1, dt * 5); this.acc = (this.acc || 0) + dt; while (this.acc >= step) { v.step(step, inp); this.acc -= step; const k = bump(p, v); if (k > 1.6) this.cb.bump?.(k); } if (!v.city && v.sunk) this.reseat(p); const d = Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z);
+      if (!v.city && v.sunk) this.reseat(p); if (!this.who) return; const d = Math.hypot(v.pos.x - p.pos.x, v.pos.z - p.pos.z);
       if (!this.duel) { if (d > 480) { this.who = null; this.wait = 4; } else if (d < 60 && !this.told) { this.told = true; this.cb.seen?.(this.who); } else if (d > 160) this.told = false; } else this.fight(dt, p, d);
     }
     this.clock(dt, p);

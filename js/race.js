@@ -29,6 +29,7 @@ export const RIVALS = [['Akane', 'kaze', 0xe8e6df], ['Goro', 'raijin', 0x1f3a9a]
 const SKILL = { facile: { v: 0.80, g: 0.72, err: 1.0, cut: 0, boost: 0.25, trap: 0.05 }, media: { v: 0.92, g: 0.86, err: 0.6, cut: 0.15, boost: 0.6, trap: 0.16 }, difficile: { v: 1.0, g: 0.97, err: 0.3, cut: 0.35, boost: 1, trap: 0.34 } };
 const STEP = 1 / 120;
 
+const M0 = (T, s) => T.main.w[T.main.at(Math.round(s / T.main.ds))];
 export class Race {
   // entries: [{ name, veh, paint, neon, kind: 'human' | 'ai' | 'remote', id }]
   constructor(o) {
@@ -90,7 +91,7 @@ export class Race {
   fire(n, t, by) { if (!this.track.traps[n]) return; this.fired.set(n, t); this.cb.trap?.(this.track.traps[n], by, t); }
   // partenza: i giri giusti al via danno uno scatto, troppi fanno pattinare
   launch(r) { const v = r.v, q = r.isAI ? this.R() < 0.75 - SKILL[this.o.diff || 'media'].err * 0.6 ? 1 : 0 : r.rev > 0.60 && r.rev < 0.84 ? 1 : r.rev >= 0.84 ? -1 : 0; if (q > 0) { v.kick = 0.9; v.gain(0.2, 'via'); } else if (q < 0 && this.drag) v.shift = 0.55; this.cb.launch?.(r, q); }
-  reset(r) { const T = this.track, v = r.v, W = v.W || T.where(v.pos.x, v.pos.z, v.st), p = T.main.sample(W.s), b = v.boost, i = W.i; v.place(p.x, p.z, p.yaw, p.y); v.st.i = v.stF.i = v.stR.i = T.main.at(Math.round(W.s / T.main.ds)); v.boost = b; r.stuck = 0; r.ghostT = 1.6; if (r.ai) r.ai.cut = null; void i; }
+  reset(r) { const T = this.track, v = r.v, W = v.W || T.where(v.pos.x, v.pos.z, v.st), b = v.boost, i = W.i; let p = T.main.sample(W.s); r.soft = null; { const near = (x, z) => this.racers.some(o => o !== r && !o.out && Math.hypot(o.v.pos.x - x, o.v.pos.z - z) < o.v.S.hl + v.S.hl + 0.6 && Math.abs(o.v.y - p.y) < 4); let ok = false; for (let k = 0; k < 24 && !ok; k++) { const s = W.s - Math.floor(k / 3) * 6, w = M0(T, s), d = [0, 1, -1][k % 3] * Math.min(2.6, w - 1.4), q = T.main.sample(s, d); if (!near(q.x, q.z)) { p = q; ok = true; } } if (!ok) r.soft = new Set(this.racers.filter(o => o !== r)); } v.place(p.x, p.z, p.yaw, p.y); v.st.i = v.stF.i = v.stR.i = T.main.at(Math.round(W.s / T.main.ds)); v.boost = b; r.stuck = 0; r.ghostT = 1.6; if (r.ai) r.ai.cut = null; void i; }
 
   update(dt, inputs) { // inputs: Map id corridore -> comandi
     const go = this.time >= 0; const t0 = this.time; this.time += dt; this.acc += dt; for (const k of [3, 2, 1, 0]) if (t0 < -k && this.time >= -k) this.cb.count?.(k); if (this.state === 'grid' && this.time >= 0) this.state = 'race';
@@ -99,7 +100,7 @@ export class Race {
     for (const r of this.racers) if (!r.v.remote && !r.out) { let d = 0; for (const o of this.racers) if (o !== r && !o.out) d = Math.max(d, draftOf(r.v, o.v.pos.x, o.v.pos.z, o.v.yaw, o.v.speed)); r.v.draft += (d - r.v.draft) * Math.min(1, dt * 5); }
     while (this.acc >= STEP) { this.acc -= STEP; const env = { track: this.track, time: this.time - this.acc, bodies: null, calm: this.calm }; for (const [n, t] of this.fired) if (env.time - t < DUR + 1) bodies(this.track.traps[n], env.time - t, env.bodies ||= []);
       this.racers.forEach((r, k) => { if (cmd[k]) { r.v.step(STEP, cmd[k], env); if (cmd[k].rev) r.v.rpm = Math.max(r.v.rpm, 0.14 + 0.82 * cmd[k].rev); } });
-      for (let i = 0; i < this.racers.length; i++) for (let j = i + 1; j < this.racers.length; j++) { const a = this.racers[i], b = this.racers[j]; if (a.out || b.out || a.ghostT > 0 || b.ghostT > 0 || (a.v.remote && b.v.remote)) continue; const k = bump(a.v, b.v); if (k > 1.6) this.cb.bump?.(a, b, k); } }
+      for (let i = 0; i < this.racers.length; i++) for (let j = i + 1; j < this.racers.length; j++) { const a = this.racers[i], b = this.racers[j]; if (a.out || b.out || (a.v.remote && b.v.remote)) continue; if (a.soft || b.soft) { const q = a.soft?.has(b) ? a : b.soft?.has(a) ? b : null; if (q) { if (Math.hypot(a.v.pos.x - b.v.pos.x, a.v.pos.z - b.v.pos.z) < a.v.S.hl + b.v.S.hl + 0.5) continue; q.soft.delete(q === a ? b : a); if (!q.soft.size) q.soft = null; } } const k = bump(a.v, b.v); if (k > 1.6) this.cb.bump?.(a, b, k); } }
     for (const r of this.racers) { r.ghostT = Math.max(0, r.ghostT - dt); if (r.out) continue; if (!r.v.remote) { this.progress(r, dt); this.lost(r, dt); if (r.score && go && !r.finish && r.v.W) { const W = r.v.W, v = r.v, e = r.score.step(dt, v, (v.vel.x * W.r.tx[W.i] + v.vel.z * W.r.tz[W.i]) / 20, W.in - v.S.hw); r.pts = r.score.live; if (e) this.cb.chain?.(r, e, r.score.last); } } }
     if (this.drift && go) { const L = this.laps * this.track.len, h = Math.max(0, ...this.racers.map(r => (r.finish ? L : r.prog))); for (const b of this.board) b.pts = Math.round(b.goal * Math.pow(clamp(h / L, 0, 1), b.w) / 10) * 10; }
     this.rank(); if (this.mode === 'inseguimento' && go && !this.o.client) this.chase(dt); this.finish(dt);
