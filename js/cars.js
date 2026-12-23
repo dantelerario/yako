@@ -203,24 +203,28 @@ export function carMaterial() {
     side: THREE.DoubleSide,
     vert: /* glsl */`
       attribute vec4 aCol, aKind; attribute vec4 iPaint, iState; // iState: freno, freccia, luci (2 = retromarcia), accento ; iPaint.w = seme
-      attribute vec3 iNeon; varying vec3 vP, vN, vC, vO; varying vec4 vK; varying float vPaint;
-      void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal); vO = position + iPaint.w * 17.;
+      attribute vec3 iNeon; attribute vec4 iDmg; varying float vD; varying vec3 vP, vN, vC, vO; varying vec4 vK; varying float vPaint;
+      void main(){ vec3 q0 = position, n0 = normal; vD = 0.;
+        if (iDmg.x + iDmg.y + iDmg.z + iDmg.w > .01) { // lamiera accartocciata: a facce larghe, uguale per punti vicini così non si apre
+          vec4 zw = vec4(smoothstep(.55, 2., q0.z), smoothstep(.55, 2., -q0.z), smoothstep(.25, .85, q0.x), smoothstep(.25, .85, -q0.x)) * iDmg; float d = min(1., zw.x + zw.y + zw.z + zw.w); vec3 c = floor(q0 * vec3(2.6, 3.4, 2.6) + iPaint.w * 9. + .5); vec2 h = h22(c.xz + c.y * 7.3); float h1 = h21(c.zy + c.x * 3.1), hi = smoothstep(.12, .45, q0.y);
+          q0.z -= (zw.x - zw.y) * (.10 + .46 * h.x) * hi; q0.x -= (zw.z - zw.w) * (.05 + .24 * h.y) * hi; q0.y += (h1 - .55) * .34 * d * hi; q0.xz *= 1. + (h - .5) * .08 * d; n0 = normalize(n0 + (vec3(h, h1) - .5) * 1.9 * d); vD = d; }
+        vec4 w = modelMatrix * instanceMatrix * vec4(q0, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * n0); vO = position + iPaint.w * 17.;
         float k = floor(aKind.x * 255. + .5), e = aCol.a * 8.; vec3 c = pow(aCol.rgb, vec3(2.2)); vPaint = aKind.y; c = mix(c, iPaint.rgb, vPaint);
         float blink = step(.5, fract(uTime * 1.4 + iPaint.w));
-        if (k == 1.) e *= min(iState.z, 1.); else if (k == 2.) e *= (.62 + 2.1 * iState.x) * max(min(iState.z, 1.), iState.x);
+        if (k == 1.) e *= min(iState.z, 1.) * (iDmg.x > .5 && q0.x * (fract(iPaint.w * 3.) - .5) > 0. || iDmg.x > .85 ? .03 : 1.); else if (k == 2.) e *= (.62 + 2.1 * iState.x) * max(min(iState.z, 1.), iState.x);
         else if (k == 3.) { c = iNeon; e *= 4.2 * iState.w; } else if (k == 4.) e *= .02 + blink * step(.5, iState.y) ; else if (k == 5.) e *= .02 + blink * step(iState.y, -.5);
         else if (k == 7.) e *= step(1.5, iState.z); else if (k == 9.) e *= step(.5, fract(uTime * 2.3)); else if (k == 10.) e *= step(fract(uTime * 2.3), .5); vC = c; vK = vec4(k, aKind.z, e, 0.);
         gl_Position = projectionMatrix * viewMatrix * w; }`,
     frag: /* glsl */`
-      varying vec3 vP, vN, vC, vO; varying vec4 vK; varying float vPaint;
+      varying vec3 vP, vN, vC, vO; varying vec4 vK; varying float vPaint, vD;
       void main(){ vec3 V = normalize(cameraPosition - vP), N = normalize(vN); float d = length(cameraPosition - vP);
         float nr = smoothstep(26., 5., d);
         // gocce e rivoli sulla carrozzeria
         vec2 q = abs(N.y) > .6 ? vO.xz * 2.3 : vec2(vO.z * 2.3, vO.y * 1.1 + uTime * .10); vec4 t = texture2D(uNoise, q), t2 = texture2D(uNoise, q * 3.7);
         vec2 b = (t2.rb - .5) * smoothstep(.45,.75, t.b); N = normalize(N + vec3(b.x, 0., b.y) * .34 * nr); if (dot(N, V) < 0.) N = reflect(N, V);
-        float fr = pow(1. - max(dot(V, N), 0.), 4.), g = vK.y; vec3 R = reflect(-V, N);
+        float fr = pow(1. - max(dot(V, N), 0.), 4.), g = vK.y; vec3 R = reflect(-V, N), base = vC; if (vD > .02) { float s = texture2D(uNoise, vO.zy * 1.1 + vO.x * .7).b, r = texture2D(uNoise, vec2(vO.z * .35, vO.y * 5.) + vO.x).r, m = smoothstep(.70 - .42 * vD, .76 - .30 * vD, s) * step(.01, vPaint) * min(1., vD * 2.5); base = mix(base, vec3(.16,.165,.17), m * .55); base = mix(base, vec3(.02), smoothstep(.62 - .25 * vD, .68 - .22 * vD, texture2D(uNoise, vO.xz * .8 + vO.y).g) * vD * .8 * step(.01, vPaint)); base += vec3(.42) * smoothstep(.63, .70, r) * min(1., vD * 1.6) * vPaint; g *= 1. - .6 * vD; }
         vec3 L = lightAt(vP, N); L /= 1. + .55 * max(L.r, max(L.g, L.b)); float under = smoothstep(-.9, .2, N.y);
-        vec3 col = vC * L * (1.25 - .5 * g) * (.35 + .65 * under);
+        vec3 col = base * L * (1.25 - .5 * g) * (.35 + .65 * under);
         col += envAt(vP, R) * mix(.03, mix(.30, 1.15, fr), g) * (vK.x > 7.5 ? 1.25 : 1.) * mix(vec3(1.), .45 + vC, vPaint * .6);
         col += pow(max(R.y, 0.), 40.) * g * (skyTone(1.) * 4. + neonAt(vP, 1.) * .8);
         vec3 bead = neonAt(vP, 1.) * smoothstep(.83,.95, t2.r) * smoothstep(.5,.7,t.b) * nr * .5; col += bead * g;
@@ -230,7 +234,7 @@ export function carMaterial() {
 
 export function carInstances(geo, material, cap) {
   const g = geo; const m = new THREE.InstancedMesh(g, material, cap); m.frustumCulled = false; m.count = 0;
-  g.setAttribute('iPaint', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iState', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iNeon', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3));
+  g.setAttribute('iPaint', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iState', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iNeon', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); g.setAttribute('iDmg', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.attributes.iState.setUsage(THREE.DynamicDrawUsage); g.attributes.iPaint.setUsage(THREE.DynamicDrawUsage); g.attributes.iNeon.setUsage(THREE.DynamicDrawUsage);
   return m;
 }

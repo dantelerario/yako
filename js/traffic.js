@@ -5,6 +5,7 @@ import { ways } from './world.js';
 import { rng, clamp, damp, signalState, wrapAngle, lerp } from './config.js';
 import { roads, node, nodes, laneOffset, N, bounds, onRoad, collidersNear, posts } from './layout.js';
 import { TYPES, carInstances, carLights } from './cars.js';
+import { dent } from './player.js';
 
 const R = rng(7331), tot = TYPES.reduce((a, t) => a + t.weight, 0);
 const pickType = () => { let r = R() * tot; for (let i = 0; i < TYPES.length; i++) { r -= TYPES[i].weight; if (r <= 0) return i; } return 0; };
@@ -21,7 +22,7 @@ export function boxes(ax, az, ay, ahl, ahw, bx, bz, by, bhl, bhw) {
   for (let k = 0; k < 4; k++) { const x = k === 0 ? as : k === 1 ? ac : k === 2 ? bs : bc, z = k === 0 ? ac : k === 1 ? -as : k === 2 ? bc : -bs, d = dx * x + dz * z, ra = k === 0 ? ahl : k === 1 ? ahw : k === 2 ? ahl * ff + ahw * fr : ahl * fr + ahw * ff, rb = k === 2 ? bhl : k === 3 ? bhw : k === 0 ? bhl * ff + bhw * fr : bhl * fr + bhw * ff, o = ra + rb - Math.abs(d); if (o < best) { best = o; const g = d >= 0 ? 1 : -1; HIT.nx = x * g; HIT.nz = z * g; } }
   HIT.pen = best; return HIT;
 }
-const KEEP = ['x', 'z', 'yaw', 's', 'mode', 'axis', 'road', 'dir', 'lane', 'next', 'bz', 'blink', 'hold'], SOON = { x: 0, z: 0, yaw: 0 };
+const NONE = [0, 0, 0, 0], KEEP = ['x', 'z', 'yaw', 's', 'mode', 'axis', 'road', 'dir', 'lane', 'next', 'bz', 'blink', 'hold'], SOON = { x: 0, z: 0, yaw: 0 };
 const isShut = n => shut && n && shut.has(n.id);
 
 export class Agent { // un veicolo che segue il grafo stradale; usato anche dal pilota automatico
@@ -78,7 +79,7 @@ export class Traffic {
     this.max = quality.cars; this.cars = []; this.meshes = TYPES.map(t => { const m = carInstances(t.geo, material, this.max); scene.add(m); return m; }); this.lights = carLights(this.max + 1); scene.add(this.lights.pools, this.lights.glare); this.acc = 0; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.p = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.e = new THREE.Euler(0, 0, 0, 'YXZ'); this.onHonk = () => {}; this.onCrash = () => {}; this.onNear = () => {}; this.radius = 240; this.extra = [];
     for (let i = 0; i < this.max; i++) { const c = new Agent(); c.busy = (me, b) => this.cars.some(o => o !== me && o.ok && (Math.abs(o.x - b.x) + Math.abs(o.z - b.z) < me.L / 2 + o.L / 2 + 1.5 && o.v < 4 || (o.mode === 'turn' && Math.abs(o.bz.b.x - b.x) + Math.abs(o.bz.b.z - b.z) < 1.5))); this.dress(c); this.cars.push(c); }
   }
-  dress(c) { c.type = pickType(); const t = TYPES[c.type]; c.L = t.L; c.W = t.W; c.paint = R.pick(t.paints).map(v => v * R.range(0.85, 1.15)); c.seed = R(); c.near = 0; }
+  dress(c) { c.type = pickType(); const t = TYPES[c.type]; c.L = t.L; c.W = t.W; c.paint = R.pick(t.paints).map(v => v * R.range(0.85, 1.15)); c.seed = R(); c.near = 0; c.dmg = null; }
   spawn(c, px, pz, near) {
     for (let k = 0; k < 24; k++) {
       const axis = R.chance(0.5) ? 0 : 1, road = R.pick(roads[axis]); if (!road.avenue && R.chance(0.25)) continue; const off = Math.abs(road.c - (axis === 0 ? pz : px)); if (off > this.radius) continue;
@@ -167,7 +168,7 @@ export class Traffic {
       const cs = Math.sin(c.yaw), cc = Math.cos(c.yaw), stuck = c.free > 0 && c.pin && -(nx * c.px + nz * c.pz) < -0.4, cm = stuck ? 60 : c.L > 6 ? 3 : 1.05, mass = fixed ? 0 : cm / (cm + p.S.m), kp = fixed ? 0 : stuck ? 1 : 0.5; p.pos.x += nx * pen * kp; p.pos.z += nz * pen * kp; c.x -= nx * pen * (1 - kp); c.z -= nz * pen * (1 - kp); c.near = 2;
       const vx = c.free > 0 ? c.vx : cs * c.v, vz = c.free > 0 ? c.vz : cc * c.v, rn = (p.vel.x - vx) * nx + (p.vel.z - vz) * nz; if (!(c.free > 0)) { c.vx = vx; c.vz = vz; c.w = 0; } c.free = Math.max(c.free, 1.1); c.back = null; if (rn >= 0) continue; const J = -rn * 1.22;
       p.vel.x += nx * J * mass; p.vel.z += nz * J * mass; c.free = 1.7; c.vx -= nx * J * (1 - mass); c.vz -= nz * J * (1 - mass); c.w = clamp(c.w + (nx * cc - nz * cs) * J * 0.12 * (R() < 0.5 ? 1 : 0.6), -2.4, 2.4); const ps = Math.sin(p.yaw), pc = Math.cos(p.yaw), arm = (c.x - p.pos.x) * ps + (c.z - p.pos.z) * pc; if (!fixed) p.yawV += clamp((nx * pc - nz * ps) * Math.sign(arm) * J * 0.05, -0.9, 0.9);
-      if (-rn > 1.4) { p.hit = Math.min(1, -rn / 14); p.heaveV += 0.12; if (-rn > top) { top = -rn; this.last = c; } }
+      if (-rn > 1.4) { dent(p, nx, nz, -rn); dent(c, -nx, -nz, -rn); p.hit = Math.min(1, -rn / 14); p.heaveV += 0.12; if (-rn > top) { top = -rn; this.last = c; } }
     } return top;
   }
   draw(dt, cam, player, neon, neonI, lampsOn) {
@@ -175,8 +176,8 @@ export class Traffic {
     const cnt = TYPES.map(() => 0), L = this.lights; let n = 0;
     for (const c of this.cars) { if (!c.ok) continue; const x = c.x, z = c.z, yaw = c.yaw;
       if ((x - ex) * fx + (z - ez) * fz < -9) continue;
-      const T = TYPES[c.type], m = this.meshes[c.type], i = cnt[c.type]++, y = c.rw ? c.y : c.free > 0 ? (onRoad(x, z) ? 0 : 0.15) : 0, sl = c.rw ? c.sl || 0 : 0; this.e.set(c.brake * 0.012 - Math.atan(sl), yaw, 0); this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e), this.one); m.setMatrixAt(i, this.m); const g = m.geometry.attributes; g.iPaint.setXYZW(i, c.paint[0], c.paint[1], c.paint[2], c.seed); g.iState.setXYZW(i, c.brake, c.haz ? (Math.floor(performance.now() / 350) % 2 ? 1 : -1) : c.blink, 1, 0); L.set(n++, x, y, z, yaw, T.L / 2, T.W / 2, c.brake, 1, T.yh, T.yt, null, 0, sl, 0); }
-    this.meshes.forEach((m, i) => { m.count = cnt[i]; if (cnt[i]) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iPaint.needsUpdate = m.geometry.attributes.iState.needsUpdate = true; } });
+      const T = TYPES[c.type], m = this.meshes[c.type], i = cnt[c.type]++, y = c.rw ? c.y : c.free > 0 ? (onRoad(x, z) ? 0 : 0.15) : 0, sl = c.rw ? c.sl || 0 : 0; this.e.set(c.brake * 0.012 - Math.atan(sl), yaw, 0); this.m.compose(this.p.set(x, y, z), this.q.setFromEuler(this.e), this.one); m.setMatrixAt(i, this.m); const g = m.geometry.attributes; g.iPaint.setXYZW(i, c.paint[0], c.paint[1], c.paint[2], c.seed); g.iDmg.setXYZW(i, ...(c.dmg || NONE)); g.iState.setXYZW(i, c.brake, c.haz ? (Math.floor(performance.now() / 350) % 2 ? 1 : -1) : c.blink, 1, 0); L.set(n++, x, y, z, yaw, T.L / 2, T.W / 2, c.brake, 1, T.yh, T.yt, null, 0, sl, 0); }
+    this.meshes.forEach((m, i) => { m.count = cnt[i]; if (cnt[i]) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iDmg.needsUpdate = m.geometry.attributes.iPaint.needsUpdate = m.geometry.attributes.iState.needsUpdate = true; } });
     L.commit(n); void player; void neon; void neonI; void lampsOn;
   }
 }

@@ -24,7 +24,7 @@ export class Police {
   // entra in scena da un incrocio lontano dalla vista, mai addosso a chi scappa
   enter(u, p) {
     const px = p.pos.x, pz = p.pos.z; if (!inCity(px, pz, 40)) return false; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let b = null, bs = -1e9; for (const n of nodes) { const dx = n.x - px, dz = n.z - pz, d = Math.hypot(dx, dz); if (d < 75 || d > 170 || this.units.some(o => o !== u && o.on && Math.hypot(o.v.pos.x - n.x, o.v.pos.z - n.z) < 40)) continue; const f = (dx * s + dz * c) / d, q = R() * 0.6 - d / 170 + f * 0.25 - (f > 0.75 && clear(px, pz, n.x, n.z) ? 1.5 : 0); if (q > bs) { bs = q; b = n; } }
-    if (!b) return false; const P = route(b.x, b.z, px, pz), q = P[1] || { x: px, z: pz }, yaw = Math.atan2(q.x - b.x, q.z - b.z), v = u.v; v.place(b.x + Math.cos(yaw) * 2.2, b.z - Math.sin(yaw) * 2.2, yaw); v.vel.set(Math.sin(yaw) * 14, 0, Math.cos(yaw) * 14); v.speed = 14; v.boost = 0.6; u.on = true; u.path = null; u.stuck = u.tries = u.back = 0; u.told = false; return true;
+    if (!b) return false; const P = route(b.x, b.z, px, pz), q = P[1] || { x: px, z: pz }, yaw = Math.atan2(q.x - b.x, q.z - b.z), v = u.v; v.dmg = null; v.place(b.x + Math.cos(yaw) * 2.2, b.z - Math.sin(yaw) * 2.2, yaw); v.vel.set(Math.sin(yaw) * 14, 0, Math.cos(yaw) * 14); v.speed = 14; v.boost = 0.6; u.on = true; u.path = null; u.stuck = u.tries = u.back = 0; u.told = false; return true;
   }
 
   // a ogni fotogramma: chi è in strada e con quali comandi

@@ -18,9 +18,13 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 - **Online fino a 8**, con un codice di quattro caratteri, e **in due sullo stesso PC** a schermo diviso
 - **Cinque visuali**: dall'alto, inseguimento, larga, cofano, paraurti, più la camera da film
 - **Mondo aperto** di circa 4 x 4 km: la città con dieci quartieri al centro, sei territori attorno, traffico, passanti, consegne con richieste dei clienti, rivali da sfidare a barra dello spirito, nove tratti cronometrati e pilota automatico
-- **Polizia**: chi investe un passante viene ricercato, da una a tre volanti. Si seminano restando fuori vista; se ti bloccano finisci al posto di polizia e paghi la multa
+- **Mestieri di città**: consegne, turni in taxi con clienti di umore diverso, pattuglia al volante di un'auto della polizia
+- **Polizia**: chi investe un passante o colleziona multe viene ricercato, da una a tre volanti, con posti di blocco e strisce chiodate. Autovelox e telecamere ai semafori si possono spegnere
+- **Meteo**: piove sempre, ma arrivano temporali, nebbia e strade allagate
+- **Ammaccature** visibili su tutte le auto, da riparare in garage
+- **Guardie e ladri online** e **sfida via link**: un giro intero, con il fantasma, dentro un indirizzo da mandare a un amico
 - **Auto solide**: gli urti sono controllati 120 volte al secondo fra tutte le auto, e il traffico agli incroci si dà la precedenza
-- **Guida** con aderenza calcolata per asse, trasferimento di carico, sospensioni, trazione anteriore, posteriore o integrale
+- **Guida** con aiuti regolabili, aderenza calcolata per asse, trasferimento di carico, sospensioni, trazione anteriore, posteriore o integrale
 - **Fatto anche per il telefono**: comandi per i pollici, schermo intero, installabile sulla schermata Home e giocabile senza rete
 - Radio con cinque brani synth originali
 
@@ -82,7 +86,10 @@ npx serve .
 | `js/race.js` | griglia, giri, posizioni, avversari, regole di ogni modalità |
 | `js/traps.js`, `js/trapview.js` | trappole e imprevisti: movimento e aspetto |
 | `js/roam.js` | rivali e tratti cronometrati del mondo libero |
-| `js/police.js` | volanti, inseguimento, arresto |
+| `js/police.js`, `js/law.js` | volanti, inseguimento, arresto, autovelox, posti di blocco |
+| `js/patrol.js`, `js/taxi.js` | pattuglia e turno in taxi |
+| `js/weather.js` | meteo e strade allagate |
+| `js/heist.js`, `js/dare.js` | guardie e ladri online, sfida via link |
 | `js/tuning.js`, `js/cover.js` | elaborazioni, voto, copertine |
 | `js/net.js` | stanze e sincronizzazione online |
 | `js/vehicles.js`, `js/cars.js`, `js/fleet.js`, `js/player.js` | numeri, modelli e dinamica di guida dei mezzi |

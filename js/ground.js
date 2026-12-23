@@ -65,7 +65,7 @@ export function buildGround(quality) {
       varying vec3 vP, vN; varying vec4 vI, vR; varying float vL;
       void main(){ vP = position; vN = normal; vI = aInf; vL = aLen; vR = uReflM * vec4(position, 1.); gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     frag: /* glsl */`
-      uniform sampler2D uRefl, uStop; uniform int uTaps;
+      uniform sampler2D uRefl, uStop; uniform int uTaps; uniform float uFlood; uniform vec4 uPools[4];
       varying vec3 vP, vN; varying vec4 vI, vR; varying float vL;
       vec2 ripple(vec2 p, float sp){
         vec2 c = floor(p); float h = h21(c), k = uTime * sp + h * 7., ph = fract(k);
@@ -80,7 +80,7 @@ export function buildGround(quality) {
         float mark = 0., wet = .55, u = vI.x, v = vI.y, hw = vI.z, au = abs(u);
         vec3 al;
         float aaU = max(fwidth(u), .004), aaV = max(fwidth(v), .004);
-        float pud = smoothstep(.50,.60, n2.g * .72 + n1.a * .2 + n1.g * .12);
+        float pud = smoothstep(.50 - .10 * uFlood,.60 - .08 * uFlood, n2.g * .72 + n1.a * .2 + n1.g * .12), deep = 0.; for (int i = 0; i < 4; i++) if (uPools[i].z > .5) { float q = length(vP.xz - uPools[i].xy) + (n2.b - .5) * 5. + (n1.g - .5) * 1.6; deep = max(deep, smoothstep(uPools[i].z, uPools[i].z - 1.6, q)); } if (kind > 1.5) deep *= .0;
         if (kind < .95) { // carreggiata
           al = vec3(.018,.019,.022) * (.65 + .7 * n3.r * smoothstep(40., 8., dist) + .3 * n1.b);
           float ends = min(v, vL - v);
@@ -110,6 +110,7 @@ export function buildGround(quality) {
         else if (kind < 4.5) { vec2 q = vec2(u / .6, v / .3 + step(1., mod(floor(u / .6), 2.)) * .5); vec2 f = abs(fract(q) - .5); al = vec3(.045,.040,.038) * (.5 + .8 * h21(floor(q))) * (1. - .5 * smoothstep(.42,.5,max(f.x,f.y)) * smoothstep(40.,10.,dist)); }
         else if (kind < 5.5) { vec2 q = vP.xz / 1.6; vec2 f = abs(fract(q) - .5); al = mix(vec3(.05,.052,.06), vec3(.09,.09,.1), step(.5, h21(floor(q)))) * (1. - .5 * smoothstep(.46,.5,max(f.x,f.y))); }
         else { al = vec3(.060,.056,.048) * (.5 + .9 * n3.r) ; pud *= .8; }
+        pud = max(pud, deep); mark *= 1. - .72 * deep; al *= 1. - .55 * deep;
         al = mix(al, vec3(.42,.43,.42), mark);
 
         vec3 N = vN;
@@ -118,7 +119,7 @@ export function buildGround(quality) {
         vec2 rip = vec2(0.);
         if (near > .01 && vN.y > .5) rip = (ripple(vP.xz * 1.9, 1.1) + ripple(vP.xz * 2.7 + 5.3, 1.4) + ripple(vP.xz * 3.9 + 1.7, 1.7)) * near;
         vec2 wav = (texture2D(uNoise, vP.xz * .16 + uTime * .013).gb + texture2D(uNoise, vP.xz * .13 - uTime * .011).bg - 1.) * .05;
-        vec2 dn = mix(mic * near + wav, wav * .5 + rip * .28, pud);
+        vec2 dn = mix(mic * near + wav, wav * (.5 + 1.5 * deep) + rip * (.28 + .3 * deep), pud);
         if (vN.y > .5) N = normalize(vec3(dn.x, 1., dn.y));
 
         vec3 lit = lightAt(vP, N);
@@ -137,7 +138,7 @@ export function buildGround(quality) {
           float nv = max(dot(V, vec3(0.,1.,0.)), 0.), fr = .05 + .95 * pow(1. - nv, 3.6);
           float k = mix(.17, .90, fr) * mix(.55, 1.12, pud); if (kind > 1.5) k *= .72;
           k *= 1. - .35 * mark;
-          col += r * k;
+          col += r * k * (1. + .55 * deep); { float foam = smoothstep(.0, .5, deep) * smoothstep(1., .5, deep); col += lit * foam * .16 * (.4 + n3.r); if (deep > .01) { float wv = texture2D(uNoise, vP.xz * .07 + vec2(uTime * .02, -uTime * .013)).g + texture2D(uNoise, vP.xz * .11 - uTime * .017).b; col = mix(col, col * .82 + vec3(.006,.020,.026) + neonAt(vP, 2.5) * .16, deep); col += (neonAt(vP, 2.) * .30 + vec3(.012,.018,.022)) * smoothstep(1.06, 1.16, wv) * smoothstep(1.30, 1.18, wv) * deep; } }
           col += neonAt(vP, .5) * .035 * (1. - pud); col += (al * 1.6 + .012) * neonAt(vP, 1.) * uTop * 1.5 + al * uTop * vec3(.10,.12,.16);
         } else col += envAt(vP, reflect(-V, N)) * .05;
         gl_FragColor = vec4(fogIt(col, vP), 1.);

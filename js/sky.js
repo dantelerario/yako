@@ -96,6 +96,8 @@ export function buildTrains() {
 }
 
 const off = new THREE.Vector3(), fwd = new THREE.Vector3();
+// vento e quantità di pioggia cambiano col meteo
+export function wind(k) { WIND.x = 2.4 * k; WIND.z = 1.3 * k; WIND.y = -21 - 2.5 * Math.min(2, k); }
 export function updateRain(dt, camera, camVel, height) {
   off.x = (off.x + WIND.x * dt / BOX.x) % 1; off.y = (off.y + WIND.y * dt / BOX.y) % 1; off.z = (off.z + WIND.z * dt / BOX.z) % 1; RAIN.uOff.value.copy(off);
   camera.getWorldDirection(fwd); RAIN.uCen.value.copy(camera.position).addScaledVector(fwd, 14); RAIN.uRel.value.copy(WIND).sub(camVel); RAIN.uPx.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height;

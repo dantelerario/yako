@@ -7,12 +7,12 @@ export const U = {
   uTime: { value: 0 }, uNeon: { value: null }, uNoise: { value: null }, uMapInv: { value: 1 / MAP },
   uHeadP: { value: new THREE.Vector3() }, uHeadD: { value: new THREE.Vector3(0, 0, 1) }, uHead: { value: 0 },
   uFlash: { value: 0 }, uHaze: { value: new THREE.Color(0.03, 0.02, 0.05) }, uFogD: { value: 0.0042 }, uInterior: { value: 1 }, uCutH: { value: 9999 }, uTop: { value: 0 }, uCount: { value: -1 },
-  uLand: { value: null }, uGroundH: { value: null }, uLandInv: { value: 1 / 4400 }, uAmb: { value: new THREE.Color(0, 0, 0) }, uClip: { value: new THREE.Vector4(0, 0, 0, 1) }
+  uLand: { value: null }, uGroundH: { value: null }, uLandInv: { value: 1 / 4400 }, uAmb: { value: new THREE.Color(0, 0, 0) }, uClip: { value: new THREE.Vector4(0, 0, 0, 1) }, uFlood: { value: 0 }, uMist: { value: 0 }, uPools: { value: [0, 1, 2, 3].map(() => new THREE.Vector4()) }
 };
 
 export const COMMON = /* glsl */`
 uniform sampler2D uNeon, uNoise, uLand, uGroundH;
-uniform float uLandInv, uTime, uMapInv, uHead, uFlash, uFogD, uInterior, uCutH, uTop, uCount;
+uniform float uLandInv, uTime, uMapInv, uHead, uFlash, uFogD, uInterior, uCutH, uTop, uCount, uMist;
 uniform vec3 uHeadP, uHeadD, uHaze, uAmb; uniform vec4 uClip;
 float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -44,9 +44,10 @@ vec3 fogIt(vec3 c, vec3 p){
   vec3 v = p - cameraPosition; float d = length(v);
   float f = 1. - exp(-pow(d * uFogD, 1.25));
   vec3 mid = cameraPosition + v * min(1., 70. / max(d, 1.));
-  float up = clamp(p.y / 190., 0., 1.);
+  float up = clamp(p.y / (190. + 260. * uMist), 0., 1.);
   vec3 fc = uHaze * .42 + vec3(.004,.007,.014) + neonAt(mid, 5.) * .10 + neonAt(p, 5.5) * .07;
-  fc = mix(fc, uHaze * .26 + vec3(.004,.007,.014), up) + uFlash * vec3(.22,.27,.4);
+  if (uMist > .01) fc += uMist * (vec3(.020,.024,.032) + uHaze * .55 + neonAt(mid, 4.5) * .34 + neonAt(p, 5.) * .20); // nella nebbia le insegne diventano aloni
+  fc = mix(fc, uHaze * .26 + vec3(.004,.007,.014) + uMist * vec3(.016,.019,.026), up) + uFlash * vec3(.22,.27,.4);
   return mix(c, fc, f);
 }
 `;

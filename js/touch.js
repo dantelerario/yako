@@ -59,7 +59,7 @@ export class Touch {
   state(s) {
     const E = this.el, set = (n, k, v) => { if (n[k] !== v) n[k] = v; }, txt = (b, jp, t) => { const [a, c] = b.children; if (a.textContent !== jp) a.textContent = jp; if (c.textContent !== t) c.textContent = t; };
     this.root.classList.toggle('g-drag', !!s.drag); if (s.auto !== this.now.auto) { this.now = s; this.gas(); } this.now = s; const go = s.auto && s.pre; txt(E.nos, go ? '走' : '噴', go ? 'Gas' : s.src || 'Turbo'); E.nos.classList.toggle('fed', !go && !!s.src); E.nos.classList.toggle('full', !go && s.boost > 0.98); set(E.nos, 'hidden', !!s.dry && !go); const f = go ? s.rev : s.boost; if (Math.abs(f - (this.f ?? -1)) > 0.012) { this.f = f; E.nos.style.setProperty('--f', f.toFixed(3)); } E.nos.classList.toggle('sweet', !!go && s.rev > 0.6 && s.rev < 0.84); E.nos.classList.toggle('hot', !!go && s.rev >= 0.84);
-    set(E.shf, 'hidden', !(s.drag || (s.red && s.gear > 1))); E.shf.classList.toggle('red', !!s.red); set(E.act, 'hidden', !s.act); if (s.act) { txt(E.act, s.act[0], s.act[1]); E.act.classList.toggle('no', !s.armed); } set(E.rst, 'hidden', !s.stuck); set(E.auto, 'hidden', !s.city); set(E.radio, 'hidden', !s.city); E.auto.classList.toggle('lit', !!s.pilot);
+    set(E.shf, 'hidden', !(s.drag || (s.red && s.gear > 1))); E.shf.classList.toggle('red', !!s.red); set(E.act, 'hidden', !s.act); if (s.act) { txt(E.act, s.act[0], s.act[1]); E.act.classList.toggle('no', !s.armed); } set(E.rst, 'hidden', !s.stuck); set(E.auto, 'hidden', !s.city || !!s.shift); set(E.radio, 'hidden', !s.city); E.auto.classList.toggle('lit', !!s.pilot);
     if (s.red && !this.wasRed) this.buzz(14); this.wasRed = s.red; if (s.act && s.armed && !this.wasAct) this.buzz([12, 40, 12]); this.wasAct = !!s.act && s.armed;
   }
 }
