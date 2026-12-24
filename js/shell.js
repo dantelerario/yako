@@ -1,5 +1,7 @@
 // Il telefono come console: schermo intero, verso orizzontale, schermo sempre acceso, tasto indietro, installazione sulla Home.
 
+import { BUILD, VER } from './config.js';
+
 const $ = id => document.getElementById(id), root = document.documentElement, mm = q => { try { return matchMedia(q).matches; } catch { return false; } };
 const ua = navigator.userAgent, apple = /iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 export const installed = () => navigator.standalone === true || mm('(display-mode:standalone)') || (mm('(display-mode:fullscreen)') && !document.fullscreenElement);
@@ -17,7 +19,10 @@ export class Shell {
     const turned = () => { if (this.wait && !this.tall) this.done(); }; addEventListener('resize', turned); screen.orientation?.addEventListener?.('change', () => setTimeout(turned, 120));
     $('turnGo').onclick = () => { o.set.tall = true; this.done(); }; $('iClose').onclick = () => { $('install').hidden = true; }; for (const b of document.querySelectorAll('[data-install]')) b.onclick = () => this.install(); this.offer();
     if (site() && 'serviceWorker' in navigator && !self.__YAKO_TEST) { const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {}); if (document.readyState === 'complete') reg(); else addEventListener('load', reg); }
+    $('hVer').textContent = `Versione ${VER}`; for (const b of document.querySelectorAll('[data-new]')) b.onclick = () => location.reload(); this.news(); setInterval(() => this.news(), 6e5); document.addEventListener('visibilitychange', () => { if (!document.hidden) this.news(); });
   }
+  // una scheda lasciata aperta continua con il gioco di quando è stata caricata: se sul sito ce n'è uno più nuovo lo si dice
+  async news() { const t = performance.now(); if (!site() || (this.asked && t - this.asked < 6e4)) return; this.asked = t; try { const n = +/yako-(\d+)/.exec(await (await fetch('sw.js', { cache: 'no-store' })).text())?.[1]; if (n > BUILD) for (const b of document.querySelectorAll('[data-new]')) b.hidden = false; } catch { /* senza rete */ } }
   get tall() { return innerHeight > innerWidth * 1.05; }
   get can() { return !!(root.requestFullscreen || root.webkitRequestFullscreen); }
   get full() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }

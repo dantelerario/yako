@@ -4,7 +4,7 @@ import { Music, TRACKS, gone, calm } from './music.js';
 import { clamp, rng } from './config.js';
 
 export class Sound {
-  constructor() { this.on = false; this.vol = { music: 0.7, fx: 0.8 }; this.station = 0; this.onStation = () => {}; }
+  constructor() { this.on = false; this.vol = { music: 0.7, fx: 0.8 }; this.station = 0; this.lite = 0; this.onStation = () => {}; }
   init() {
     if (this.ctx) return this.resume(); const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC({ latencyHint: 'balanced' }), g = v => { const n = c.createGain(); n.gain.value = v; return n; };
     this.master = g(0.9); const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.16; this.mud = c.createBiquadFilter(); this.mud.type = 'lowpass'; this.mud.frequency.value = 21000; this.mud.Q.value = 0.4; this.master.connect(this.mud); this.mud.connect(lim); lim.connect(c.destination); this.lim = lim;
@@ -29,9 +29,11 @@ export class Sound {
   setVol(k, v) { this.vol[k] = v; if (!this.ctx) return; (k === 'music' ? this.mBus : this.fBus).gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   tune(i, quiet) { // 0..n-1 stazioni, n = radio spenta
     this.station = (i + TRACKS.length + 1) % (TRACKS.length + 1); if (!this.ctx) { this.onStation(this.station); return; } const t = this.ctx.currentTime; if (!quiet) this.burst(0.28, 'bandpass', 2600, 0.8, 0.16); const off = this.station === TRACKS.length;
-    this.music.out.gain.cancelScheduledValues(t); this.music.out.gain.setTargetAtTime(0, t, 0.03); const old = this.music; setTimeout(() => { old.out.disconnect(); old.lfo.stop(); }, 700); this.music = new Music(this.ctx, this.radio); if (!off) { this.music.out.gain.setValueAtTime(0, t); this.music.out.gain.linearRampToValueAtTime(1, t + (quiet ? 1.6 : 0.5)); this.music.start(this.station, t + (quiet ? 0.3 : 0.32)); } this.onStation(this.station);
+    this.music.out.gain.cancelScheduledValues(t); this.music.out.gain.setTargetAtTime(0, t, 0.03); const old = this.music; setTimeout(() => { old.out.disconnect(); old.lfo.stop(); }, 700); this.music = new Music(this.ctx, this.radio, this.lite); if (!off) { this.music.out.gain.setValueAtTime(0, t); this.music.out.gain.linearRampToValueAtTime(1, t + (quiet ? 1.6 : 0.5)); this.music.start(this.station, t + (quiet ? 0.3 : 0.32)); } this.onStation(this.station);
   }
-  pump() { if (!this.ctx || this.ctx.state !== 'running') return; const t = this.ctx.currentTime, m = this.music; if (m.playing) { if (m.t < t + 0.01) m.t = t + 0.04; m.run(t + (document.hidden ? 1.5 : 0.5)); } else if (m.ended && t > m.t + 2.2) { m.ended = false; this.tune((this.station + 1) % TRACKS.length, true); } }
+  // l'orologio dell'audio che resta indietro su quello vero vuol dire buchi nel suono: si alleggerisce la musica prima che sparisca
+  keep(t) { const n = performance.now(), g = this.clk, d = g ? n - g.n : 0; if (g && d < 1500) return; this.clk = { n, t }; if (!g || d > 4000 || document.hidden) return; this.behind = (t - g.t) * 1000 / d < 0.94 ? (this.behind || 0) + 1 : Math.max(0, (this.behind || 0) - 0.5); if (this.behind >= 2 && this.lite < 2) { this.behind = 0; this.music.ease(++this.lite); } }
+  pump() { if (!this.ctx || this.ctx.state !== 'running') return; const t = this.ctx.currentTime, m = this.music; this.keep(t); if (m.playing) { if (m.t < t + 0.01) m.t = t + 0.04; m.run(t + (document.hidden ? 1.5 : 0.5)); } else if (m.ended && t > m.t + 2.2) { m.ended = false; this.tune((this.station + 1) % TRACKS.length, true); } }
   stationName() { return this.station === TRACKS.length ? ['--.-', 'Solo pioggia'] : [TRACKS[this.station].freq, TRACKS[this.station].name]; }
 
   burst(len, type, f, q, v, f2, dst, pan = 0) { if (!this.ctx) return; const c = this.ctx, t = c.currentTime, s = c.createBufferSource(); s.buffer = this.rainBuf; const b = this.bq(type, f, q), g = c.createGain(), p = c.createStereoPanner(); p.pan.value = pan; if (f2) b.frequency.exponentialRampToValueAtTime(f2, t + len); g.gain.setValueAtTime(v * 2.4, t); g.gain.exponentialRampToValueAtTime(0.0008, t + len); s.connect(b); b.connect(g); g.connect(p); p.connect(dst || this.fBus); s.start(t, Math.random() * 3); s.stop(t + len + 0.02); gone(s, b, g, p); }

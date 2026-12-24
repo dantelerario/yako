@@ -97,6 +97,8 @@ export const DISTRICTS = {
 };
 
 // Preimpostazioni grafiche
+// numero della pubblicazione: deve essere lo stesso di CACHE in sw.js
+export const BUILD = 12, VER = '9.2';
 export const QUALITY = {
   // sul telefono: meno riflessi e folla, pixel che si adattano da soli
   mini:   { fly: 0, motes: 0, grass: 0, land: 210, far: 130, mir: 40, label: 'Minima',  scale: 1.0, msaa: 0, reflect: 0.2,  rain: 1300,  splash: 150,  cars: 20, people: 24,  bloom: 4, taps: 3, interior: 0, atlas: 0.5 },
