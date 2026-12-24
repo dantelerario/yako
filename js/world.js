@@ -105,8 +105,14 @@ export function nearWays(x, z, fn) {
   const gx = Math.floor(x / CELL), gz = Math.floor(z / CELL); let any = false; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = hash.get((gx + a) * 4096 + gz + b); if (!l) continue; if (!any) { bestD.fill(1e12); any = true; } for (let i = 0; i < l.length; i += 2) { const r = ways[l[i]], q = l[i + 1], d = (r.x[q] - x) ** 2 + (r.z[q] - z) ** 2; if (d < bestD[l[i]]) { bestD[l[i]] = d; bestQ[l[i]] = q; } } }
   if (!any) return; for (let k = 0; k < ways.length; k++) { if (bestD[k] > 4000) continue; const r = ways[k]; let q = bestQ[k], bd = 1e12, b = q; for (let e = -2; e <= 2; e++) { const i = r.at(q + e), d = (r.x[i] - x) ** 2 + (r.z[i] - z) ** 2; if (d < bd) { bd = d; b = i; } } const dx = x - r.x[b], dz = z - r.z[b], f = clamp((dx * r.tx[b] + dz * r.tz[b]) / r.ds, r.closed || b > 0 ? -0.5 : 0, r.closed || b < r.n - 1 ? 0.5 : 0), px = dx - r.tx[b] * f * r.ds, pz = dz - r.tz[b] * f * r.ds, d = Math.hypot(px, pz); fn(r, b, f, dx * r.tz[b] - dz * r.tx[b] >= 0 ? d : -d); }
 }
-const FLAT = 6.5, BLEND = 17; let _a = 0, _w = 0, _y = 0, _cap = 1e9; const acc = (r, i, f, d) => { const e = Math.abs(d) - r.w[i]; let t = 1 - sm((e - FLAT) / BLEND); if (r.br[i]) { _cap = Math.min(_cap, r.y[i] - 1.7 + Math.max(0, e - 2.5) * 0.9); return; } let b = 0; for (const o of [-6, -3, 3, 6]) if (r.br[r.at(i + o)]) b++; t *= 1 - b * 0.25; if (t <= 0) return; const w = t * t * t; _a = Math.max(_a, t); _w += w; _y += w * r.yAt(i + f); };
-export function height(x, z) { const m = macro(x, z); _a = _w = _y = 0; _cap = 1e9; nearWays(x, z, acc); return Math.min(_cap, _a > 0 ? lerp(m, _y / _w - 0.32, _a) : m); }
+// agli innesti raccordi e sterrati prendono la quota della pista in cui entrano: niente scalini fra una strada e l'altra
+const JOIN = 8; let _ce = 1e9, _cy = 0; const close = (r, i, f, d) => { if (!r.closed || r.br[i]) return; const e = Math.abs(d) - r.w[i]; if (e < _ce) { _ce = e; _cy = r.yAt(i + f); } }, tie = y => (_ce >= JOIN ? y : lerp(_cy, y, sm(_ce / JOIN)));
+export function surf(r, q, x, z) { const y = r.yAt(q); if (r.closed) return y; _ce = 1e9; nearWays(x, z, close); return tie(y); }
+// il terreno non sale mai sopra l'asfalto di nessuna strada vicina: con la maglia da 4 metri il margine piano deve coprire una diagonale
+const FLAT = 6.5, BLEND = 17, CLEAR = 5.9, WALL = 2.4, HIT = Array.from({ length: 24 }, () => ({ r: null, i: 0, f: 0, d: 0 })); let _n = 0, _a = 0, _w = 0, _y = 0, _cap = 1e9;
+const keep = (r, i, f, d) => { close(r, i, f, d); const h = HIT[_n++]; h.r = r; h.i = i; h.f = f; h.d = d; };
+const acc = ({ r, i, f, d }) => { const e = Math.abs(d) - r.w[i]; let t = 1 - sm((e - FLAT) / BLEND); if (r.br[i]) { _cap = Math.min(_cap, r.y[i] - 1.7 + Math.max(0, e - 2.5) * 0.9); return; } let b = 0; for (const o of [-6, -3, 3, 6]) if (r.br[r.at(i + o)]) b++; t *= 1 - b * 0.25; const y = r.closed ? r.yAt(i + f) : tie(r.yAt(i + f)); _cap = Math.min(_cap, y - (r.closed ? 0.32 : 0.45) + Math.max(0, e - CLEAR) * WALL); if (t <= 0) return; const w = t * t * t; _a = Math.max(_a, t); _w += w; _y += w * y; };
+export function height(x, z) { const m = macro(x, z); _n = _a = _w = _y = 0; _cap = _ce = 1e9; nearWays(x, z, keep); for (let k = 0; k < _n; k++) acc(HIT[k]); return Math.min(_cap, _a > 0 ? lerp(m, _y / _w - 0.32, _a) : m); }
 
 // ---------------------------------------------------------------- piastrelle di quote, calcolate quando servono
 const tiles = new Map();
@@ -114,10 +120,10 @@ export function tileH(tx, tz) { const k = tx * 1000 + tz; let t = tiles.get(k); 
 export function terrain(x, z) { const tx = Math.floor(x / TILE), tz = Math.floor(z / TILE), t = tileH(tx, tz), u = (x - tx * TILE) / STEP, v = (z - tz * TILE) / STEP, i = Math.min(NT - 1, Math.floor(u)), j = Math.min(NT - 1, Math.floor(v)), a = u - i, b = v - j, w = NT + 1, p = j * w + i; const h00 = t[p], h10 = t[p + 1], h01 = t[p + w], h11 = t[p + w + 1]; return a + b < 1 ? h00 + (h10 - h00) * a + (h01 - h00) * b : h11 + (h01 - h11) * (1 - a) + (h10 - h11) * (1 - b); }
 
 // suolo in un punto fuori città: quota, strada sotto le ruote, materiale
-let _g = null; const pick = (r, i, f, d) => { const e = Math.abs(d) - r.w[i]; if (e < _g.e) { _g.e = e; _g.r = r; _g.i = i; _g.f = f; _g.d = d; } };
+let _g = null; const pick = (r, i, f, d) => { close(r, i, f, d); const e = Math.abs(d) - r.w[i]; if (e < _g.e) { _g.e = e; _g.r = r; _g.i = i; _g.f = f; _g.d = d; } };
 export function ground(x, z, o = {}, y = null) {
-  _g = o; o.r = null; o.e = 1e9; o.i = o.f = o.d = 0; nearWays(x, z, pick); const T = terrain(x, z); o.t = T; o.y = T; if (!o.r) return o;
-  const ry = o.r.yAt(o.i + o.f); o.ry = ry; if (o.r.br[o.i] && (o.e > 0.4 || (y !== null && y < ry - 3))) return o; // sotto o oltre un ponte
+  _g = o; o.r = null; o.e = 1e9; o.i = o.f = o.d = 0; _ce = 1e9; nearWays(x, z, pick); const T = terrain(x, z); o.t = T; o.y = T; if (!o.r) return o;
+  const ry = o.r.closed ? o.r.yAt(o.i + o.f) : tie(o.r.yAt(o.i + o.f)); o.ry = ry; if (o.r.br[o.i] && (o.e > 0.4 || (y !== null && y < ry - 3))) return o; // sotto o oltre un ponte
   if (o.e < 0.3) o.y = ry; else if (o.e < 3) o.y = Math.max(T, lerp(ry, T, sm((o.e - 0.3) / 2.7))); return o;
 }
 

@@ -1,7 +1,7 @@
 // Traffico: corsie a sinistra, semafori, svolte, distanza di sicurezza, clacson, urti.
 
 import * as THREE from 'three';
-import { ways } from './world.js';
+import { ways, surf } from './world.js';
 import { rng, clamp, damp, signalState, wrapAngle, lerp } from './config.js';
 import { roads, node, nodes, laneOffset, N, bounds, onRoad, collidersNear, posts } from './layout.js';
 import { TYPES, carInstances, carLights } from './cars.js';
@@ -152,7 +152,7 @@ export class Traffic {
       if (!c.rw || !c.ok || d > 420) { this.dress(c); c.ok = false; c.rw = null; c.back = null; for (let k = 0; k < 14 && !c.ok; k++) { const r = ways[Math.floor(R() * ways.length)]; if (r.kind === 'sterrato' || r.id.startsWith('bivio')) continue; const q = Math.floor(R() * r.n), e = Math.hypot(r.x[q] - px, r.z[q] - pz); if (e < (c.seen ? 210 : 70) || e > 400) continue; c.rw = r; c.rd = R() < 0.5 ? 1 : -1; c.rs = q * r.ds; c.cruise = R.range(13, 20); c.v = c.cruise; c.ok = true; c.free = c.blink = 0; c.haz = 0; c.back = null; } c.seen = true; if (!c.ok) { c.x = c.z = 9999; return; } }
       const r = c.rw; if (c.free > 0) { this.slide(c, dt); if (c.free <= 0) { c.back = { x: c.x, z: c.z, yaw: c.yaw, t: 0, wait: 0 }; c.rs = r.locate(c.x, c.z).s; c.v = 0; c.haz = 0; } }
       else { let gap = 200; const f0 = Math.sin(c.yaw), f1 = Math.cos(c.yaw), see = (ox, oz, m) => { const ex = ox - c.x, ez = oz - c.z, f = ex * f0 + ez * f1; if (f > 0 && f < 60 && Math.abs(ex * f1 - ez * f0) < 2) gap = Math.min(gap, f - m); }; see(px, pz, 5); for (const o of this.cars) if (o !== c && o.ok && o.rd === c.rd) see(o.x, o.z, 5.5); const q = Math.round(c.rs / r.ds); let k = 0; for (let e = 0; e < 24; e += 4) k = Math.max(k, Math.abs(r.k[r.at(q + e * c.rd)])); const tv = Math.min(c.cruise, Math.sqrt(6 / Math.max(k, 1e-3)), Math.max(0, (gap - 3) * 0.7)); c.brake = tv < c.v - 0.6 ? 1 : 0; c.v += clamp(tv - c.v, -8 * dt, 3 * dt); if (c.back) c.v = 0; c.rs += c.rd * c.v * dt; if (r.closed) c.rs = (c.rs + r.len) % r.len; else if (c.rs < 4 || c.rs > r.len - 4) { c.ok = false; return; } const p = r.sample(c.rs, 2.5 * c.rd); c.x = p.x; c.z = p.z; c.yaw = c.rd > 0 ? p.yaw : p.yaw + Math.PI; c.vx = f0 * c.v; c.vz = f1 * c.v; if (c.back) this.home(c, dt, player, null); }
-      const Q = c.rs / r.ds; c.y = r.yAt(clamp(Q, 1, r.n - 2)); c.sl = c.rd * (r.y[r.at(Math.round(Q) + 2)] - r.y[r.at(Math.round(Q) - 2)]) / (4 * r.ds); const dx = c.x - px, dz = c.z - pz; d = Math.hypot(dx, dz); if (Math.abs(player.y - c.y) < 1.6) this.graze(c, player, dx, dz, d, ps, pc);
+      const Q = c.rs / r.ds; c.y = surf(r, clamp(Q, 1, r.n - 2), c.x, c.z); c.sl = c.rd * (r.y[r.at(Math.round(Q) + 2)] - r.y[r.at(Math.round(Q) - 2)]) / (4 * r.ds); const dx = c.x - px, dz = c.z - pz; d = Math.hypot(dx, dz); if (Math.abs(player.y - c.y) < 1.6) this.graze(c, player, dx, dz, d, ps, pc);
     });
   }
   calm() { for (const c of this.cars) { c.rw = null; c.seen = false; c.ok = false; c.y = c.sl = 0; c.x = c.z = 9999; } }

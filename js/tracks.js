@@ -4,7 +4,7 @@
 import { roads, alleyAt, special } from './layout.js';
 import { clamp } from './config.js';
 import { Ribbon } from './ribbon.js';
-import { loops, DIRT, ground } from './world.js';
+import { loops, DIRT, ground, surf } from './world.js';
 import { placeTraps } from './traps.js';
 
 const V = i => roads[1][i], H = j => roads[0][j];
@@ -121,7 +121,8 @@ const LAND = [
 function flipped(r) { const o = Object.create(Ribbon.prototype); Object.assign(o, r); const n = r.n; for (const k of ['x', 'z', 'w', 'y', 'k', 'br']) o[k] = Float32Array.from({ length: n }, (_, q) => r[k][(n - q) % n] * (k === 'k' ? -1 : 1)); if (!r.closed) for (const k of ['x', 'z', 'w', 'y', 'br']) o[k] = Float32Array.from(r[k]).reverse(); o.tx = Float32Array.from({ length: n }, (_, q) => -r.tx[r.closed ? (n - q) % n : n - 1 - q]); o.tz = Float32Array.from({ length: n }, (_, q) => -r.tz[r.closed ? (n - q) % n : n - 1 - q]); return o; }
 // dove serve un muretto: ponti, esterno delle curve, qualche tratto davanti ai dirupi. Il resto è aperto, e si può cadere.
 function fences(r, stars = 2) {
-  const n = r.n, thr = -[0.0042, 0.0062, 0.0085][stars - 1]; for (const [W, sd] of [[r.wl, 1], [r.wr, -1]]) { const a = new Uint8Array(n); for (let q = 0; q < n; q++) { let k = 0; for (let e = -4; e <= 12; e += 4) k += r.k[r.at(q + e)] / 5; if (r.br[q] || k * sd < thr || (r.closed && q * r.ds < 40) || q * r.ds > r.len - 70) a[q] = 1; } for (let q = 0; q < n; q++) { let m = 0; for (let e = -9; e <= 9; e++) m = Math.max(m, a[r.at(q + e)]); W[q] = m; } }
+  const n = r.n, thr = -[0.0042, 0.0062, 0.0085][stars - 1]; for (const [W, sd] of [[r.wl, 1], [r.wr, -1]]) { const a = new Uint8Array(n); for (let q = 0; q < n; q++) { let k = 0; for (let e = -4; e <= 12; e += 4) k += r.k[r.at(q + e)] / 5; if (r.br[q] || k * sd < thr || (r.closed && q * r.ds < 40) || q * r.ds > r.len - 70) a[q] = 1; if (r.br[q]) for (const e of [-18, 18, -34, 34]) a[r.at(q + e)] = 1; } // il muretto comincia ben prima del ponte: chi va largo lì sotto ha il vuoto
+    for (let q = 0; q < n; q++) { let m = 0; for (let e = -9; e <= 9; e++) m = Math.max(m, a[r.at(q + e)]); W[q] = m; } }
 }
 
 export class Track {
@@ -166,7 +167,7 @@ export class Track {
     best.s = ((best.s % M.len) + M.len) % M.len; return best;
   }
   // quota del suolo in un punto della pista
-  height(p) { const r = p.r, j = r.at(p.i + (p.f >= 0 ? 1 : -1)), a = Math.abs(p.f); let y = this.land ? r.yAt(p.i + p.f) : r.y[p.i] + (r.y[j] - r.y[p.i]) * a; if (p.cut) return y; for (const m of this.ramps) { let e = p.s - m.s; if (e < -this.len / 2) e += this.len; if (e > this.len / 2) e -= this.len; if (e >= -m.len && e <= 0 && Math.abs(p.d - m.d) < m.hw) { const t = (e + m.len) / m.len; y += m.h * t * (0.55 + 0.45 * t); } } return y; }
+  height(p) { const r = p.r, j = r.at(p.i + (p.f >= 0 ? 1 : -1)), a = Math.abs(p.f); let y = this.land ? r.yAt(p.i + p.f) : r.y[p.i] + (r.y[j] - r.y[p.i]) * a; if (p.cut) return this.land ? surf(r, p.i + p.f, r.x[p.i] + r.tx[p.i] * p.f * r.ds + r.tz[p.i] * p.d, r.z[p.i] + r.tz[p.i] * p.f * r.ds - r.tx[p.i] * p.d) : y; for (const m of this.ramps) { let e = p.s - m.s; if (e < -this.len / 2) e += this.len; if (e > this.len / 2) e -= this.len; if (e >= -m.len && e <= 0 && Math.abs(p.d - m.d) < m.hw) { const t = (e + m.len) / m.len; y += m.h * t * (0.55 + 0.45 * t); } } return y; }
   // griglia di partenza
   grid(k) { const row = Math.floor(k / 2), s = -(7 + row * 8.5 + (k % 2) * 3.2), p = this.main.sample(s + this.len); return this.main.sample(s + this.len, (k % 2 ? -1 : 1) * p.w * 0.42); }
   outline(n = 160) { const o = []; for (let q = 0; q < n; q++) { const p = this.main.sample(q / n * this.len); o.push([p.x, p.z]); } return o; }
