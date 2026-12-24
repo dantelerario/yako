@@ -1,5 +1,6 @@
 // Modelli delle auto generati da profili laterali estrusi, più shader della carrozzeria bagnata.
 
+import { LIVERY } from './livery.js';
 import * as THREE from 'three';
 import { mat } from './shaders.js';
 import { Bag } from './bag.js';
@@ -217,13 +218,13 @@ const STREET = /* glsl */`
   // gocce ferme: scarto della normale e maschera
   vec3 beads(vec2 p, float n){ vec2 c = floor(p * n), h = h22(c); float z = h21(c + 7.3); vec2 d = fract(p * n) - .5 - (h - .5) * .46; float r = .08 + .24 * z * z, m = smoothstep(r, r * .55, length(d)) * step(.42, z); return vec3(d / r * m, m); }`;
 
-export function carMaterial() {
+export function carMaterial() { // iSkin: disegno, finitura, secondo colore (un numero solo)
   return mat({
     side: THREE.DoubleSide,
     vert: /* glsl */`
       attribute vec4 aCol, aKind; attribute vec4 iPaint, iState; // iState: freno, freccia, luci (2 = retromarcia), accento ; iPaint.w = seme
-      attribute vec3 iNeon; attribute vec4 iDmg; varying float vD; varying vec3 vP, vN, vC, vO, vL, vE, vG; varying vec4 vK; varying float vPaint;
-      void main(){ vec3 q0 = position, n0 = normal; vD = 0.;
+      attribute vec3 iNeon; attribute vec4 iDmg; attribute vec3 iSkin; flat varying vec2 vS; flat varying vec3 vT; varying float vD; varying vec3 vP, vN, vC, vO, vL, vE, vG; varying vec4 vK; varying float vPaint;
+      void main(){ vec3 q0 = position, n0 = normal; vD = 0.; vS = iSkin.xy; vT = pow(vec3(floor(iSkin.z / 65536.), floor(mod(iSkin.z, 65536.) / 256.), mod(iSkin.z, 256.)) / 255., vec3(2.2));
         if (iDmg.x + iDmg.y + iDmg.z + iDmg.w > .01) { // lamiera ammaccata: un campo continuo, così le facce vicine restano unite
           vec4 zw = vec4(smoothstep(.5, 2.1, q0.z), smoothstep(.5, 2.1, -q0.z), smoothstep(.2, .9, q0.x), smoothstep(.2, .9, -q0.x)) * iDmg; float d = min(1., zw.x + zw.y + zw.z + zw.w); vec2 sd = vec2(iPaint.w * 9.1, iPaint.w * 5.3);
           vec4 h = textureLod(uNoise, q0.zy * vec2(.19, .26) + q0.x * .13 + sd, 0.), g = textureLod(uNoise, q0.xz * .31 + q0.y * .21 + sd.yx, 0.); float hi = smoothstep(.16, .5, q0.y);
@@ -237,8 +238,8 @@ export function carMaterial() {
         else if (k == 11. || k == 12.) e = 0.; vC = c; vK = vec4(k, aKind.z, e, k == 11. ? iState.x : aKind.w * 2.55);
         gl_Position = projectionMatrix * viewMatrix * w; }`,
     frag: /* glsl */`
-      varying vec3 vP, vN, vC, vO, vL, vE, vG; varying vec4 vK; varying float vPaint, vD;
-      ${STREET}
+      varying vec3 vP, vN, vC, vO, vL, vE, vG; varying vec4 vK; varying float vPaint, vD; flat varying vec2 vS; flat varying vec3 vT;
+      ${STREET}${LIVERY}
       float rbox(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
       // dietro i vetri: sedili, chi guida, il cruscotto acceso
       vec3 cabin(float eye){ vec3 rd = normalize(vL - vE), c = vec3(.004,.005,.007), amb = neonAt(vP, 3.) * .10 + skyTone(.3) * .5; float up = eye - .98; vec4 T = vec4(-.62, -.22, .42, .56); 
@@ -259,15 +260,15 @@ export function carMaterial() {
           vec2 q = top > .5 ? vO.xz : vec2(vO.z, vO.y); float px = fwidth(q.x) + fwidth(q.y), ka = smoothstep(.013, .004, px), kb = smoothstep(.030, .010, px); vec3 a = beads(q, 34.) * ka, b = beads(q + 3.1, 15.) * kb; vec2 o = a.xy * .8 + b.xy; dm = max(a.z * .8, b.z);
           if (top < .5) { float cx = vO.z * 11., ci = floor(cx), hc = h11(ci + 2.3); float yy = fract(vO.y * .55 + uTime * (.05 + .16 * hc) + hc * 7.), wx = fract(cx) - .5 + .16 * sin(vO.y * 21. + hc * 30.), tr = smoothstep(.13, .03, abs(wx)) * step(.55, hc) * smoothstep(0., .10, yy) * smoothstep(.75, .10, yy); o += vec2(wx * 7. * tr, 0.); dm = max(dm, tr * .8); }
           N = normalize(N0 + (top > .5 ? vec3(o.x, 0., o.y) : vec3(N0.z * o.x, o.y, -N0.x * o.x)) * .55 * nr); dm *= nr; }
-        float nv = max(dot(V, N), 0.), F = .045 + .955 * pow(1. - nv, 5.); vec3 R = reflect(-V, N), R0 = reflect(-V, N0), base = vC;
+        float nv = max(dot(V, N), 0.), F = .045 + .955 * pow(1. - nv, 5.); vec3 R = reflect(-V, N), R0 = reflect(-V, N0), base = vC; float fin = vPaint > .5 ? floor(vS.y + .5) : 0.; if (vPaint > .5 && vS.x > .5 && d < 120.) { vec4 k = skin(vL, floor(vS.x + .5), top); base = mix(base, vT, k.x); base = mix(base, vec3(.012,.012,.015), k.y); base = mix(base, vec3(.95,.52,.10), k.z); }
         if (vD > .02) { float s = texture2D(uNoise, vO.zy * 1.1 + vO.x * .7).b, r = texture2D(uNoise, vec2(vO.z * .35, vO.y * 5.) + vO.x).r, m = smoothstep(.74 - .30 * vD, .80 - .24 * vD, s) * step(.01, vPaint) * min(1., vD * 2.); base = mix(base, vec3(.12,.125,.13), m * .5); base = mix(base, vec3(.02), smoothstep(.66 - .22 * vD, .74 - .20 * vD, texture2D(uNoise, vO.xz * .8 + vO.y).g) * vD * .7 * step(.01, vPaint)); base += vec3(.30) * smoothstep(.66, .72, r) * min(1., vD * 1.4) * vPaint; g *= 1. - .5 * vD; }
         vec3 L = lightAt(vP, N0); L /= 1. + .55 * max(L.r, max(L.g, L.b)); float under = smoothstep(-.9, .2, N0.y); vec3 env = d < 70. ? streetEnv(vP, R) : envAt(vP, R), col;
         if (vK.x > 7.5 && vK.x < 8.5) { // vetro
           col = vK.w > .2 && d < 32. ? cabin(vK.w) : vec3(.006,.008,.010); col = col * (1. - F) + env * (F * 1.15 + .035) + neonAt(vP, 1.) * dm * .10; }
         else if (vK.x > 11.5) col = (d < 45. ? mix(saloon(), vec3(1.,.87,.60) * .42, smoothstep(26., 45., d)) : vec3(1.,.87,.60) * .42) * (1. - F) + env * (F * .9 + .03);
         else if (vPaint > .5) { // smalto: colore, scaglie metalliche, trasparente lucido sopra
-          float fl = h21(floor(vO.xz * 260.) + floor(vO.y * 260.)) * smoothstep(7., 2., d), e2 = pow(1. - nv, 2.); vec3 soft = neonAt(vP + R0 * 7., 2.6) * exp(-abs(R0.y - .1) * 1.3) * 1.25 + skyTone(R0.y) * 1.4 + uAmb * .5;
-          col = base * L * .44 * (.35 + .65 * under) + soft * (base * 1.25 + .012) * (.55 + .45 * e2) * (1. + (fl - .5) * .7) * g + env * (F * 1.25 + .10) * g; }
+          float fl = h21(floor(vO.xz * 260.) + floor(vO.y * 260.)) * smoothstep(7., 2., d), e2 = pow(1. - nv, 2.); if (fin == 2.) fl = (fl - .5) * 2.4 + .5; if (fin == 3.) base *= .55 + .9 * (.5 + .5 * cos(6.28 * (nv * .85 + vec3(.0, .33, .67)) + vO.z * .4)); if (fin == 6.) { vec2 w = vO.zy * 46. + vO.x * 46.; float tw = mod(floor(w.x) + floor(w.y), 2.); base = mix(vec3(.012,.013,.016), base * .30, .35 + .35 * tw * smoothstep(9., 3., d)); } vec3 soft = neonAt(vP + R0 * 7., 2.6) * exp(-abs(R0.y - .1) * 1.3) * 1.25 + skyTone(R0.y) * 1.4 + uAmb * .5;
+          col = base * L * .44 * (.35 + .65 * under) + soft * (base * 1.25 + .012) * (.55 + .45 * e2) * (1. + (fl - .5) * .7) * g + env * (F * 1.25 + .10) * g; if (fin == 1.) col = base * L * .62 * (.35 + .65 * under) + soft * (base * .75 + .008) + env * F * .22; else if (fin == 2.) col += soft * base * (.35 + .5 * fl) * g; else if (fin == 3.) col += soft * base * .6 * g + env * F * .5; else if (fin == 4. || fin == 5.) { vec3 tn = fin == 5. ? vec3(1., .66, .22) : mix(vec3(.92,.96,1.), clamp(base * 2.2 + .15, 0., 1.), .55); col = env * tn * (1.05 + F) * g + tn * soft * .55 + base * L * .06; } }
         else col = base * L * (1.2 - .5 * g) * (.35 + .65 * under) + env * mix(.03, .16 + F, g) * g * (vK.x < .5 && g > .85 ? base * 2.2 + .25 : vec3(1.));
         col += neonAt(vP, 1.) * dm * smoothstep(.2, .9, 1. - abs(dot(N, N0))) * .5 * g;
         col += vG * (base * .85 + .05) * smoothstep(.62, .14, vL.y) * smoothstep(.75, .1, abs(N0.y - .1)) * .34 * step(vK.x, .5);
@@ -278,7 +279,7 @@ export function carMaterial() {
 
 export function carInstances(geo, material, cap) {
   const g = geo; const m = new THREE.InstancedMesh(g, material, cap); m.frustumCulled = false; m.count = 0;
-  g.setAttribute('iPaint', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iState', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iNeon', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); g.setAttribute('iDmg', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('iPaint', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iState', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); g.setAttribute('iNeon', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3)); g.setAttribute('iDmg', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('iSkin', new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3).setUsage(THREE.DynamicDrawUsage));
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.attributes.iState.setUsage(THREE.DynamicDrawUsage); g.attributes.iPaint.setUsage(THREE.DynamicDrawUsage); g.attributes.iNeon.setUsage(THREE.DynamicDrawUsage);
   return m;
 }

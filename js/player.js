@@ -50,7 +50,7 @@ export class Vehicle {
     if (!inp.boost) this.spent = false; const lit = inp.boost && !this.spent && thr > 0.1 && this.boost > (this.boosting ? 0.002 : 0.06) && vf > 3; if (this.boosting && !lit && this.boost <= 0.06) this.spent = true; this.boosting = lit; this.nb = lit ? Math.min(1, this.nb + dt * 5) : Math.max(0, this.nb - dt * 1.1); this.cool = Math.max(0, this.cool - dt); this.kick = Math.max(0, this.kick - dt); this.fed = Math.max(0, this.fed - dt); this.blastT = Math.max(0, this.blastT - dt); if (this.want) { this.want = false; this.change(); }
     // il turbo si guadagna: scia, derapate, guida pulita, cambiate a tempo
     this.cleanT = this.hit > 0.15 || this.mu < 0.75 ? 0 : this.cleanT + dt; const clean = this.cleanT > 2.5 && sp > vmax * 0.62 ? 1 : 0; if (this.fed <= 0) this.src = this.boosting ? '' : this.draft > 0.25 ? 'scia' : this.drift > 0.3 ? 'drift' : clean ? 'pulito' : '';
-    this.boost = this.dry ? 0 : clamp(this.boost + (this.boosting ? -dt * 0.30 / cell : dt * (0.012 + 0.030 * clean + 0.17 * this.draft + 0.15 * this.drift)), 0, 1);
+    this.boost = this.dry ? 0 : clamp(this.boost + (this.boosting ? -dt * 0.30 / cell : dt * (0.012 + 0.030 * clean + 0.17 * this.draft * (this.pull || 1) + 0.15 * this.drift)), 0, 1);
     const pad = this.padT > 0, top = vmax * (1 + 0.26 * this.nb) * (pad ? 1.24 : 1) * (1 + 0.035 * this.draft), choke = this.manual && vf > CLOSE[this.gear] - 0.25; this.padT = Math.max(0, this.padT - dt); this.wet = Math.max(0, this.wet - dt); this.shift = Math.max(0, this.shift - dt);
     let fx = 0, stop = 0, drag = 0; if (!fly) {
       if (thr > 0) fx = vf < -0.5 ? 18 * thr : thr * (S.a * eng * (this.shift > 0 ? 0.35 : 0.95 + 0.12 * Math.sin(clamp(this.rpm, 0.2, 1) * 2.6)) + 7 * (lit ? this.nb : 0) + (pad ? 22 : 0) + (this.kick > 0 ? 6 : 0)) * Math.max(0, 1 - Math.pow(Math.max(vf, 0) / top, 2.2)) * (mu < 0.8 ? 0.55 + 0.5 * mu : 1);
@@ -158,7 +158,7 @@ export class Vehicle {
 
 // ammaccature: ogni zona della carrozzeria ricorda i colpi presi. nx, nz: dall'ostacolo verso l'auto
 export const BODY = { on: true, k: 1 };
-export function dent(v, nx, nz, k, yaw = v.yaw) { if (k < 2.5 || !BODY.on) return; const D = v.dmg ||= [0, 0, 0, 0], s = Math.sin(yaw), c = Math.cos(yaw), f = -(nx * s + nz * c), l = -(nx * c - nz * s), q = Math.min(0.34, (k - 2) * 0.021) * BODY.k; if (f > 0.25) D[0] = Math.min(1, D[0] + q * f); else if (f < -0.25) D[1] = Math.min(1, D[1] - q * f); if (l > 0.25) D[2] = Math.min(1, D[2] + q * l); else if (l < -0.25) D[3] = Math.min(1, D[3] - q * l); v.dents = (v.dents || 0) + 1; }
+export function dent(v, nx, nz, k, yaw = v.yaw) { if (k < 2.5 || !BODY.on) return; const D = v.dmg ||= [0, 0, 0, 0], s = Math.sin(yaw), c = Math.cos(yaw), f = -(nx * s + nz * c), l = -(nx * c - nz * s), q = Math.min(0.34, (k - 2) * 0.021) * BODY.k * (v.tough ?? 1); if (f > 0.25) D[0] = Math.min(1, D[0] + q * f); else if (f < -0.25) D[1] = Math.min(1, D[1] - q * f); if (l > 0.25) D[2] = Math.min(1, D[2] + q * l); else if (l < -0.25) D[3] = Math.min(1, D[3] - q * l); v.dents = (v.dents || 0) + 1; }
 export const wreck = v => (v.dmg ? v.dmg[0] + v.dmg[1] + v.dmg[2] + v.dmg[3] : 0);
 
 // scia: quanto si è riparati da un'auto davanti, da 0 a 1

@@ -7,7 +7,7 @@ export class Sound {
   constructor() { this.on = false; this.vol = { music: 0.7, fx: 0.8 }; this.station = 0; this.onStation = () => {}; }
   init() {
     if (this.ctx) return this.resume(); const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; const c = this.ctx = new AC({ latencyHint: 'interactive' }), g = v => { const n = c.createGain(); n.gain.value = v; return n; };
-    this.master = g(0.9); const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.16; this.master.connect(lim); lim.connect(c.destination);
+    this.master = g(0.9); const lim = c.createDynamicsCompressor(); lim.threshold.value = -5; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.16; this.mud = c.createBiquadFilter(); this.mud.type = 'lowpass'; this.mud.frequency.value = 21000; this.mud.Q.value = 0.4; this.master.connect(this.mud); this.mud.connect(lim); lim.connect(c.destination); this.lim = lim;
     this.mBus = g(this.vol.music); this.fBus = g(this.vol.fx); this.mBus.connect(this.master); this.fBus.connect(this.master); this.radio = g(1); this.radio.connect(this.mBus); this.music = new Music(c, this.radio);
     const R = rng(12), len = c.sampleRate * 5, buf = this.rainBuf = c.createBuffer(2, len, c.sampleRate); for (let k = 0; k < 2; k++) { const d = buf.getChannelData(k); let b0 = 0, b1 = 0, b2 = 0; for (let i = 0; i < len; i++) { const w = R() * 2 - 1; b0 = 0.997 * b0 + w * 0.03; b1 = 0.95 * b1 + w * 0.09; b2 = 0.6 * b2 + w * 0.28; d[i] = (b0 + b1 + b2) * 0.42; } for (let n = 0; n < 2400; n++) { const s = Math.floor(R() * (len - 900)), a = 0.10 + R() * R() * 0.5, f = 900 + R() * 5200, L = 90 + R() * 500; for (let i = 0; i < L; i++) d[s + i] += Math.sin(i / c.sampleRate * f * 6.283) * a * Math.exp(-i / L * 6); } for (let i = 0; i < 4000; i++) { const t = i / 4000; d[i] = d[i] * t + d[len - 4000 + i] * (1 - t); } }
     const loop = (b, dst, end) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; if (end) s.loopEnd = end; s.connect(dst); s.start(); return s; }, bq = (t, f, q = 0.7) => { const n = c.createBiquadFilter(); n.type = t; n.frequency.value = f; n.Q.value = q; return n; }; this.bq = bq; const E = len / c.sampleRate - 4000 / c.sampleRate;
@@ -21,6 +21,10 @@ export class Sound {
     this.on = true; this.timer = setInterval(() => this.pump(), 60); this.tune(this.station, true);
   }
   resume() { const s = this.ctx?.state; if (s && s !== 'running' && s !== 'closed') this.ctx.resume()?.catch?.(() => {}); } // 'interrupted' su iPhone, dopo una chiamata
+  // tempo rallentato: tutto si fa ovattato
+  slow(k) { if (!this.ctx || Math.abs(k - (this.sk ?? 1)) < 0.02) return; this.sk = k; this.mud.frequency.setTargetAtTime(k > 0.98 ? 21000 : 420 + 5000 * k * k, this.ctx.currentTime, 0.04); }
+  whirr() { this.burst(0.9, 'bandpass', 3600, 3, 0.26, 700); this.tone(1400, 0.8, 0.035, 'sawtooth', 260); }
+  tap() { if (!this.ctx) return null; if (!this.rec) { this.rec = this.ctx.createMediaStreamDestination(); this.lim.connect(this.rec); } return this.rec.stream; } // per i videoclip
   suspend() { this.ctx?.state === 'running' && this.ctx.suspend(); }
   setVol(k, v) { this.vol[k] = v; if (!this.ctx) return; (k === 'music' ? this.mBus : this.fBus).gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   tune(i, quiet) { // 0..n-1 stazioni, n = radio spenta

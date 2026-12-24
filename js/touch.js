@@ -10,13 +10,15 @@ export class Touch {
   constructor(root, input, set) {
     this.root = root; this.in = input; this.set = set; this.fingers = new Map(); this.sid = null; this.x0 = 0; this.dx = 0; this.tilt = 0; this.kind = 'leva'; this.now = {}; this.seen = 0; this.onZoom = () => false;
     this.lever = root.querySelector('.leva'); this.knob = this.lever.querySelector('i'); this.holds = [...root.querySelectorAll('[data-hold]')]; this.taps = [...root.querySelectorAll('[data-press]')];
-    const q = s => root.querySelector(s); this.el = { nos: q('.nos'), shf: q('.shf'), act: q('.act'), rst: q('#tReset'), auto: q('[data-press=auto]'), radio: q('[data-press=radio]') };
+    const q = s => root.querySelector(s); this.el = { nos: q('.nos'), shf: q('.shf'), act: q('.act'), rst: q('#tReset'), rew: q('[data-press=rewind]'), ref: q('[data-press=slow]'), say: q('[data-press=frase]'), auto: q('[data-press=auto]'), radio: q('[data-press=radio]') };
     root.addEventListener('pointerdown', e => this.down(e)); root.addEventListener('pointermove', e => this.move(e)); for (const n of ['pointerup', 'pointercancel']) root.addEventListener(n, e => this.up(e));
     // Safari: senza questo il gesto dal bordo torna alla pagina precedente e il doppio tocco ingrandisce
     for (const n of ['touchstart', 'touchmove']) root.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); root.addEventListener('contextmenu', e => e.preventDefault());
     for (const b of this.taps) b.addEventListener('click', e => { if (e.detail === 0) this.in.on(b.dataset.press); }); // tecnologie assistive e tastiera
     this.feel = e => this.lean(e); this.apply();
   }
+  // tasto premuto e tenuto fra quelli a scatto: serve per riavvolgere finché si vuole
+  get held() { for (const f of this.fingers.values()) if (f.tap) return f.tap.dataset.press; return null; }
   get on() { return this.root.classList.contains('on'); }
   show(v) { this.root.classList.toggle('on', v); if (!v) this.free(); }
   free() { this.fingers.clear(); this.sid = null; this.lever.classList.remove('on'); this.lever.style.transform = this.knob.style.transform = ''; this.sync(); }
@@ -59,7 +61,7 @@ export class Touch {
   state(s) {
     const E = this.el, set = (n, k, v) => { if (n[k] !== v) n[k] = v; }, txt = (b, jp, t) => { const [a, c] = b.children; if (a.textContent !== jp) a.textContent = jp; if (c.textContent !== t) c.textContent = t; };
     this.root.classList.toggle('g-drag', !!s.drag); if (s.auto !== this.now.auto) { this.now = s; this.gas(); } this.now = s; const go = s.auto && s.pre; txt(E.nos, go ? '走' : '噴', go ? 'Gas' : s.src || 'Turbo'); E.nos.classList.toggle('fed', !go && !!s.src); E.nos.classList.toggle('full', !go && s.boost > 0.98); set(E.nos, 'hidden', !!s.dry && !go); const f = go ? s.rev : s.boost; if (Math.abs(f - (this.f ?? -1)) > 0.012) { this.f = f; E.nos.style.setProperty('--f', f.toFixed(3)); } E.nos.classList.toggle('sweet', !!go && s.rev > 0.6 && s.rev < 0.84); E.nos.classList.toggle('hot', !!go && s.rev >= 0.84);
-    set(E.shf, 'hidden', !(s.drag || (s.red && s.gear > 1))); E.shf.classList.toggle('red', !!s.red); set(E.act, 'hidden', !s.act); if (s.act) { txt(E.act, s.act[0], s.act[1]); E.act.classList.toggle('no', !s.armed); } set(E.rst, 'hidden', !s.stuck); set(E.auto, 'hidden', !s.city || !!s.shift); set(E.radio, 'hidden', !s.city); E.auto.classList.toggle('lit', !!s.pilot);
+    set(E.shf, 'hidden', !(s.drag || (s.red && s.gear > 1))); E.shf.classList.toggle('red', !!s.red); set(E.act, 'hidden', !s.act); if (s.act) { txt(E.act, s.act[0], s.act[1]); E.act.classList.toggle('no', !s.armed); } set(E.rst, 'hidden', !s.stuck); set(E.auto, 'hidden', !s.city || !!s.shift); set(E.radio, 'hidden', !s.city); set(E.rew, 'hidden', !(s.rew >= 0) || s.rew === null || s.rew === undefined); if (!E.rew.hidden) { const t = String(s.rew); if (E.rew.lastChild.textContent !== t) E.rew.lastChild.textContent = t; E.rew.classList.toggle('no', !s.rew); } set(E.ref, 'hidden', s.ref === null || s.ref === undefined); if (!E.ref.hidden) { E.ref.classList.toggle('no', s.ref < 0.25 && !s.refOn); E.ref.classList.toggle('on2', !!s.refOn); } set(E.say, 'hidden', !s.say); E.auto.classList.toggle('lit', !!s.pilot);
     if (s.red && !this.wasRed) this.buzz(14); this.wasRed = s.red; if (s.act && s.armed && !this.wasAct) this.buzz([12, 40, 12]); this.wasAct = !!s.act && s.armed;
   }
 }

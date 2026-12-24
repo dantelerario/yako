@@ -10,16 +10,25 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 
 - **Sedici piste**, tutte anche al contrario: nove in città e sette fuori, su un passo di montagna, nella neve, sulla scogliera, fra le risaie, sul vulcano, nella gola e sul grande anello da 7 km. Fino a 169 m di dislivello, con salti, scorciatoie, strapiombi, treni merci e massi
 - **Dodici mezzi**, dal furgoncino al bus di linea: tre sono già tuoi, gli altri si comprano con quello che vinci
-- **Otto modalità**: gara singola, campionato, inseguimento (l'ultimo viene eliminato), derapata a punti, accelerazione col cambio manuale, Street X senza turbo, duello in montagna contro il padrone di ogni passo, cronometro con fantasma
+- **Carriera in dodici notti**: ogni notte un rivale con nome e carattere, tre incarichi e un premio, fino all'auto che nessuno sa chi guidi
+- **Fama a rischio**: in città derapate, sorpassi al pelo, salti e scie fatti di fila formano catene. La fama resta addosso finché non ci si ferma in uno dei dodici covi; più se ne porta, più la polizia insiste, e chi si fa arrestare la perde
+- **Livelli, talenti e trofei**: quaranta livelli, dodici talenti, trentanove trofei e un diario con le statistiche
+- **Nove modalità**: gara singola, campionato, inseguimento (l'ultimo viene eliminato), derapata a punti, accelerazione col cambio manuale, Street X senza turbo, duello in montagna contro il padrone di ogni passo, cronometro con fantasma, e la **Furia**: due minuti per buttare fuori più rivali possibile
+- **Speronate, riavvolgi e riflessi**: chi finisce contro un muro resta fuori qualche secondo e ricarica il turbo di chi l'ha spinto; una curva sbagliata si riavvolge; il tempo si può rallentare per un attimo
+- **Scuola guida**: otto prove brevi con medaglie, e una linea ideale a terra che si può accendere sempre, solo in frenata o mai
+- **Sfide del giorno e della settimana**, uguali per tutti, con una gara del giorno
 - **Sei tracciati in più** per quelle modalità: tre circuiti stretti e tre viali da ottocento metri
 - **Turbo da guadagnare**: si carica in scia, derapando, guidando pulito e cambiando marcia al momento giusto
 - **Trappole**: frane, insegne che cadono, container, lava, condotte del gas e piloni, da far scattare addosso a chi ti precede. In più tornado, fulmini e carrelli impazziti
+- **Mappa grande** con navigatore e viaggi rapidi fra i covi, ventidue imprese a tre stelle, sessanta daruma da trovare, auto usate in vendita per strada che cambiano ogni giorno
+- **Livree**: sette finiture e nove disegni, da vedere anche online
+- **Foto e replay**: camera libera con sette pellicole, replay della gara con camere da film e video da salvare
 - **Elaborazioni**: sette categorie di pezzi, un voto all'auto e sei copertine di riviste inventate, con la foto della tua auto da scaricare
 - **Online fino a 8**, con un codice di quattro caratteri, e **in due sullo stesso PC** a schermo diviso
 - **Cinque visuali**: dall'alto, inseguimento, larga, cofano, paraurti, più la camera da film
 - **Mondo aperto** di circa 4 x 4 km: la città con dieci quartieri al centro, sei territori attorno, traffico, passanti, consegne con richieste dei clienti, rivali da sfidare a barra dello spirito, nove tratti cronometrati e pilota automatico
 - **Mestieri di città**: consegne, turni in taxi con clienti di umore diverso, pattuglia al volante di un'auto della polizia
-- **Polizia**: chi investe un passante o colleziona multe viene ricercato, da una a tre volanti, con posti di blocco e strisce chiodate. Autovelox e telecamere ai semafori si possono spegnere
+- **Polizia**: chi investe un passante o colleziona multe viene ricercato, da una a tre volanti, con posti di blocco e strisce chiodate. Le impalcature a cavallo delle vie si possono far crollare su chi insegue. Autovelox e telecamere ai semafori si possono spegnere
 - **Meteo**: piove sempre, ma arrivano temporali, nebbia e strade allagate
 - **Vetrine vere**: dietro il vetro c'è una stanza in profondità, con scaffali, luci e gente che si muove. Sugli autobus i passeggeri tornano a casa
 - **Scie e fiammate**: luci di coda che restano nell'aria, acqua smossa dalle ruote, scarichi che scoppiano in cambiata, scintille negli urti
@@ -45,14 +54,18 @@ I browser si collegano direttamente fra loro (WebRTC). Per trovarsi usano il ser
 | `Spazio` | freno a mano |
 | `Shift`, `N` o `Invio` | turbo |
 | `E` | cambia marcia: nel rosso è perfetta |
-| `Q` | in gara fa scattare le trappole, in giro libero lampeggia ai rivali |
+| `Q` | in gara fa scattare le trappole; in città lampeggia ai rivali, fa crollare le impalcature, compra un'auto usata |
+| `Z` | riavvolge la gara, tenendolo premuto si torna più indietro |
+| `G` | riflessi: rallenta il tempo |
 | `C` | cambia visuale |
 | `B`, `V` | guarda indietro, camera da film |
 | `K` | rimetti l'auto in pista |
 | `H`, `L`, `R` | clacson, fari, stazione radio |
-| `P` | pausa |
+| `P`, `O` | pausa, modalità foto |
 | `T`, `X` | in giro libero: pilota automatico, rinuncia al carico |
-| `M`, `I` | zoom della mappa, nascondi il quadro |
+| `M` | in città: mappa grande |
+| `J`, `I` | zoom della mappa piccola, nascondi il quadro |
+| `1`-`6` | online: frasi pronte |
 
 In due sullo stesso PC: il primo usa `W A S D`, `Spazio`, `Shift` sinistro, `E` e `Q`; il secondo le frecce, `Invio` per il turbo, `Shift` destro per il freno a mano, il tasto alla sua sinistra per la marcia e `.` per le trappole. Funzionano anche i gamepad.
 
@@ -64,7 +77,7 @@ Si apre lo stesso link. Alla prima gara si sceglie come sterzare:
 - **Frecce**: due tasti grandi
 - **Inclina**: il telefono fa da volante
 
-In gara l'auto accelera da sola; a destra ci sono freno, derapata e turbo, con l'anello che mostra la carica. Marcia, trappole e sfide compaiono solo quando servono. Nelle impostazioni si regolano aiuto in curva, sensibilità, grandezza dei tasti, mano destra o sinistra e vibrazione.
+In gara l'auto accelera da sola; a destra ci sono freno, derapata e turbo, con l'anello che mostra la carica. Marcia, trappole e sfide compaiono solo quando servono; riavvolgi (戻) e riflessi (瞬) stanno in alto, e un tocco sulla mappa la apre grande. Nelle impostazioni si regolano aiuto in curva, sensibilità, grandezza dei tasti, mano destra o sinistra e vibrazione.
 
 Su Android il gioco va a schermo intero da solo. Su iPhone Safari non lo permette: conviene aggiungerlo alla schermata Home e aprirlo da lì.
 
@@ -90,6 +103,11 @@ npx serve .
 | `js/race.js` | griglia, giri, posizioni, avversari, regole di ogni modalità |
 | `js/traps.js`, `js/trapview.js` | trappole e imprevisti: movimento e aspetto |
 | `js/roam.js` | rivali e tratti cronometrati del mondo libero |
+| `js/fame.js`, `js/diary.js`, `js/school.js` | fama, livelli, talenti, trofei, sfide, carriera, scuola guida |
+| `js/street.js`, `js/holo.js`, `js/atlas.js`, `js/icons.js` | covi, imprese, daruma, auto usate, impalcature, mappa grande |
+| `js/ram.js`, `js/tape.js`, `js/line.js` | speronate e Furia, riavvolgi e riflessi, linea ideale |
+| `js/livery.js`, `js/photo.js`, `js/replay.js` | livree, modalità foto, replay e video |
+| `js/screens.js`, `css/plus.css` | schermate di carriera, profilo e covo |
 | `js/police.js`, `js/law.js` | volanti, inseguimento, arresto, autovelox, posti di blocco |
 | `js/patrol.js`, `js/taxi.js` | pattuglia e turno in taxi |
 | `js/weather.js` | meteo e strade allagate |

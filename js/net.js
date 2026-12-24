@@ -2,6 +2,7 @@
 
 import { inCity } from './world.js';
 import { cleanSig } from './tuning.js';
+import { cleanSkin } from './livery.js';
 // Chi crea la stanza fa da arbitro: riceve lo stato di tutti e lo ridistribuisce, muove gli avversari e decide l'ordine d'arrivo.
 
 const LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js', PRE = 'yako-corse-v4-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -26,12 +27,12 @@ export class Net {
       if (!m || typeof m !== 'object') return;
       if (!id) { if (m.k !== 'hi') return; if (m.v !== VERSION) { c.send({ k: 'no', why: 'version' }); return; } if (this.players.length >= MAX) { c.send({ k: 'no', why: 'full' }); return; } id = 'p' + this.nid++; this.links.set(id, c); this.players.push(this.unique({ id, ...this.prof(m.p) })); c.send({ k: 'ok', id, code: this.code }); this.lobby(); this.cb.joined?.(this.players[this.players.length - 1]); return; }
       if (m.k === 'ping') return c.open && c.send({ k: 'pong', t: m.t, h: performance.now() }); if (m.k === 'prof') { const q = this.players.find(p => p.id === id); if (q) this.unique(Object.assign(q, this.prof(m.p))); this.lobby(); return; }
-      if (m.k === 's') { this.cb.state?.(id, m.d, num(m.t)); return; } if (['fin', 'horn', 'trap', 'sacco', 'preso'].includes(m.k)) { const o = { ...m, i: id }; this.all(o, id); this.cb.msg?.(o); }
+      if (m.k === 's') { this.cb.state?.(id, m.d, num(m.t)); return; } if (['fin', 'horn', 'trap', 'sacco', 'preso', 'frase'].includes(m.k)) { const o = { ...m, i: id }; this.all(o, id); this.cb.msg?.(o); }
     });
     const bye = () => { if (!id || !this.links.has(id)) return; this.links.delete(id); const q = this.players.find(p => p.id === id); this.players = this.players.filter(p => p.id !== id); this.all({ k: 'bye', i: id }); this.lobby(); this.cb.left?.(id, q?.name); }; c.on('close', bye); c.on('error', bye);
     c.on('iceStateChanged', s => { if (s === 'failed' || s === 'closed') bye(); });
   }
-  prof(p) { p = p && typeof p === 'object' ? p : {}; return { name: cleanName(p.name), veh: String(p.veh || 'kuroi').slice(0, 10), paint: num(p.paint, 0xb50f1c) & 0xffffff, neon: num(p.neon, 0x19dfff) & 0xffffff, sig: cleanSig(p.sig) }; }
+  prof(p) { p = p && typeof p === 'object' ? p : {}; return { name: cleanName(p.name), veh: String(p.veh || 'kuroi').slice(0, 10), paint: num(p.paint, 0xb50f1c) & 0xffffff, neon: num(p.neon, 0x19dfff) & 0xffffff, sig: cleanSig(p.sig), skin: cleanSkin(p.skin) }; }
   to(id, m) { const c = this.links?.get(id); if (c?.open) c.send(m); }
   // in stanza ognuno ha una vernice e un neon diversi, per riconoscersi al volo
   unique(q) { for (const [k, list] of [['paint', HUES], ['neon', GLOW]]) { const used = this.players.filter(p => p !== q).map(p => p[k]); if (used.includes(q[k])) q[k] = list.find(c => !used.includes(c)) ?? q[k]; } return q; }

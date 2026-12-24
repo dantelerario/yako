@@ -10,7 +10,7 @@ const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(
 
 export class Flyers {
   constructor(scene, material, n) {
-    this.n = n; const g = racerModel('zero').body.clone(); for (const k of ['iPaint', 'iState', 'iNeon', 'iDmg']) if (g.attributes[k]) g.deleteAttribute(k); this.mesh = carInstances(g, material, n); this.lights = carLights(n); this.lights.pools.visible = false; scene.add(this.mesh, this.lights.glare); this.scene = scene;
+    this.n = n; const g = racerModel('zero').body.clone(); for (const k of ['iPaint', 'iState', 'iNeon', 'iDmg', 'iSkin']) if (g.attributes[k]) g.deleteAttribute(k); this.mesh = carInstances(g, material, n); this.lights = carLights(n); this.lights.pools.visible = false; scene.add(this.mesh, this.lights.glare); this.scene = scene;
     this.list = Array.from({ length: n }, (_, i) => { const a = i % 2, r = 1 + R.int(0, N - 3), k = 1 + R.int(0, N - 3), d = R.chance(0.5) ? 1 : -1, c = roads[a][r].c, o = roads[1 - a][k].c + R.range(-40, 40), f = { i: a ? r : k, j: a ? k : r, a, d, lane: R.range(2.5, 4.5), y: 13 + R.int(0, 3) * 5 + R() * 3, v: R.range(13, 24), yaw: a ? (d > 0 ? 0 : Math.PI) : d * Math.PI / 2, roll: 0, x: a ? c : o, z: a ? o : c, pa: R.pick(PAINT), ne: R.pick(NEON), s: R() }; f.h = f.y; this.next(f); return f; });
   }
   // prossimo incrocio: dritto quasi sempre, a volte si gira

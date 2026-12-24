@@ -12,8 +12,8 @@ const CHAT = ['Volante 3, lo vedo. Mi metto in coda.', 'Centrale, va forte. Molt
 const clear = (ax, az, bx, bz) => { const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 3); for (let k = 1; k < n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; for (const b of collidersNear(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return false; } return true; };
 
 export class Police {
-  constructor() { this.units = [0, 1, 2].map(k => ({ k, v: new Vehicle('volante'), on: false, wait: 0 })); this.cb = {}; this.reset(); }
-  reset() { this.level = 0; this.t = 0; this.cool = 0; this.hold = 0; this.trail = []; this.stats = { peds: 0, rams: 0, t: 0 }; this.near = 1e9; this.talk = 0; this.met = false; this.chase = 0; this.tr = -9; for (const u of this.units) { u.on = false; u.path = null; } }
+  constructor() { this.units = [0, 1, 2].map(k => ({ k, v: new Vehicle('volante'), on: false, wait: 0 })); this.cb = {}; this.shade = 1; this.reset(); }
+  reset() { this.level = 0; this.t = 0; this.cool = 0; this.hold = 0; this.trail = []; this.stats = { peds: 0, rams: 0, t: 0 }; this.near = 1e9; this.talk = 0; this.met = false; this.chase = 0; this.tr = -9; for (const u of this.units) { u.on = false; u.path = null; u.ko = 0; } }
   get active() { return this.level > 0; }
   get on() { return this.units.filter(u => u.on); }
 
@@ -24,14 +24,14 @@ export class Police {
   // entra in scena da un incrocio lontano dalla vista, mai addosso a chi scappa
   enter(u, p) {
     const px = p.pos.x, pz = p.pos.z; if (!inCity(px, pz, 40)) return false; const s = Math.sin(p.yaw), c = Math.cos(p.yaw); let b = null, bs = -1e9; for (const n of nodes) { const dx = n.x - px, dz = n.z - pz, d = Math.hypot(dx, dz); if (d < 75 || d > 170 || this.units.some(o => o !== u && o.on && Math.hypot(o.v.pos.x - n.x, o.v.pos.z - n.z) < 40)) continue; const f = (dx * s + dz * c) / d, q = R() * 0.6 - d / 170 + f * 0.25 - (f > 0.75 && clear(px, pz, n.x, n.z) ? 1.5 : 0); if (q > bs) { bs = q; b = n; } }
-    if (!b) return false; const P = route(b.x, b.z, px, pz), q = P[1] || { x: px, z: pz }, yaw = Math.atan2(q.x - b.x, q.z - b.z), v = u.v; v.dmg = null; v.place(b.x + Math.cos(yaw) * 2.2, b.z - Math.sin(yaw) * 2.2, yaw); v.vel.set(Math.sin(yaw) * 14, 0, Math.cos(yaw) * 14); v.speed = 14; v.boost = 0.6; u.on = true; u.path = null; u.stuck = u.tries = u.back = 0; u.told = false; return true;
+    if (!b) return false; const P = route(b.x, b.z, px, pz), q = P[1] || { x: px, z: pz }, yaw = Math.atan2(q.x - b.x, q.z - b.z), v = u.v; v.dmg = null; v.place(b.x + Math.cos(yaw) * 2.2, b.z - Math.sin(yaw) * 2.2, yaw); v.vel.set(Math.sin(yaw) * 14, 0, Math.cos(yaw) * 14); v.speed = 14; v.boost = 0.6; u.on = true; u.ko = 0; u.path = null; u.stuck = u.tries = u.back = 0; u.told = false; return true;
   }
 
   // a ogni fotogramma: chi è in strada e con quali comandi
   plan(dt, p, cars) {
     if (!this.level) return []; this.t += dt; this.stats.t += dt; const T = this.trail, e = T[T.length - 1]; if (!e || Math.hypot(p.pos.x - e[0], p.pos.z - e[1]) > 3) { T.push([p.pos.x, p.pos.z]); if (T.length > 130) T.shift(); }
     const out = []; for (const u of this.units) {
-      if (u.k >= this.level) { u.on = false; continue; } if (!u.on) { u.wait -= dt; if (u.wait > 0 || (this.cool > 4 && this.t > 8)) continue; if (!this.enter(u, p)) { u.wait = 1; continue; } }
+      if (u.ko > 0) { u.ko -= dt; if (u.ko <= 0) { u.on = false; u.wait = 8; } else out.push({ v: u.v, u, inp: { steer: u.v.yawV > 0 ? 1 : -1, throttle: 0, brake: 0, hand: true } }); continue; } if (u.k >= this.level) { u.on = false; continue; } if (!u.on) { u.wait -= dt; if (u.wait > 0 || (this.cool > 4 && this.t > 8)) continue; if (!this.enter(u, p)) { u.wait = 1; continue; } }
       const d = Math.hypot(u.v.pos.x - p.pos.x, u.v.pos.z - p.pos.z); if (d > 290 || u.tries > 3) { u.on = false; u.wait = 2.5 + R() * 2; continue; } u.d = d; u.v.draft += (draftOf(u.v, p.pos.x, p.pos.z, p.yaw, p.speed) - u.v.draft) * Math.min(1, dt * 5); out.push({ v: u.v, u, inp: this.think(u, dt, p, cars) });
     } return out;
   }
@@ -61,13 +61,13 @@ export class Police {
 
   // dopo la fisica: è bloccato, è fuggito?
   after(dt, p) {
-    if (!this.level || this.held) return; let near = 1e9, n = 0, seen = false; for (const u of this.on) { const d = Math.hypot(u.v.pos.x - p.pos.x, u.v.pos.z - p.pos.z); near = Math.min(near, d); if (d < 7.2 + Math.max(0, p.S.hl - 2.3)) n++; if (d < 45 || (d < 120 && u.see)) seen = true; } this.near = near; this.seen = seen; if (seen) this.met = true;
+    if (!this.level || this.held) return; let near = 1e9, n = 0, seen = false; for (const u of this.on) { if (u.ko > 0) continue; const d = Math.hypot(u.v.pos.x - p.pos.x, u.v.pos.z - p.pos.z); near = Math.min(near, d); if (d < 7.2 + Math.max(0, p.S.hl - 2.3)) n++; if (d < 45 || (d < 120 && u.see)) seen = true; } this.near = near; this.seen = seen; if (seen) this.met = true;
     if (n && Math.abs(p.speed) < 4.4) { this.hold += dt * (n > 1 ? 1.4 : 1); if (this.hold >= HOLD) { this.held = true; this.cb.busted?.(this.stats); return; } } else this.hold = Math.max(0, this.hold - dt * 1.5);
-    if (seen || (!this.met && this.t < 40)) this.cool = 0; else { this.cool += dt; if (this.cool >= CALM[this.level - 1]) { const s = this.stats; this.reset(); this.cb.lost?.(s); return; } }
+    if (seen || (!this.met && this.t < 40)) this.cool = 0; else { this.cool += dt; if (this.cool >= CALM[this.level - 1] * this.shade) { const s = { ...this.stats, level: this.level }; this.reset(); this.cb.lost?.(s); return; } }
     if (this.met) this.chase = (this.chase || 0) + (seen ? dt : 0); if (this.level < 3 && this.chase > this.level * 70) this.raise(this.level + 1);
     this.talk -= dt; if (this.t > 9 && this.talk <= 0 && near < 90) { this.talk = 17 + R() * 9; this.cb.chat?.(CHAT[this.ci = ((this.ci ?? Math.floor(R() * CHAT.length)) + 1) % CHAT.length]); }
   }
-  get calm() { return this.level ? this.cool / CALM[this.level - 1] : 0; }
+  get calm() { return this.level ? this.cool / (CALM[this.level - 1] * this.shade) : 0; }
   get grip() { return this.hold / HOLD; }
   stop() { this.held = false; this.reset(); }
 }
