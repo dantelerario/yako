@@ -5,12 +5,12 @@ import { mat } from './shaders.js';
 import { Bag } from './bag.js';
 import { hex } from './config.js';
 
-const K = { body: 0, head: 1, tail: 2, neon: 3, blinkL: 4, blinkR: 5, sign: 6, rev: 7, glass: 8, blue: 9, red: 10 };
+const K = { body: 0, head: 1, tail: 2, neon: 3, blinkL: 4, blinkR: 5, sign: 6, rev: 7, glass: 8, blue: 9, red: 10, disc: 11, bus: 12 };
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 class CarBag extends Bag {
   // paint: 1 = prende il colore dell'auto; gloss 0..1
-  mk(kind, paint = 0, gloss = 0.5) { this.kind = [kind, paint * 255, Math.round(gloss * 255), 0]; return this; }
+  mk(kind, paint = 0, gloss = 0.5, eye = 0) { this.kind = [kind, paint * 255, Math.round(gloss * 255), Math.round(eye * 100)]; return this; }
   // profilo chiuso [[z,y],...] estruso in larghezza, deformabile
   loft(prof, hw, def, hexCol, cols = 8, skip = () => false) {
     const n = prof.length, c = this.col(hexCol), P = [];
@@ -32,7 +32,7 @@ class CarBag extends Bag {
     ring(r, -w / 2, r, w / 2, 0x101114, 0);
     for (const s of neon ? [-1, 1] : [Math.sign(x)]) { // nel traffico si vede solo la faccia esterna
       this.mk(K.body, 0, 0.12); ring(r, s * w / 2, r * 0.68, s * w / 2, 0x15161a, 0, s);
-      this.mk(K.body, 0, 0.9); ring(r * 0.68, s * w / 2, r * 0.6, s * (w / 2 - 0.035), rim, 0, s); ring(r * 0.6, s * (w / 2 - 0.09), 0, s * (w / 2 - 0.07), 0x0b0c0f, 0, s);
+      this.mk(K.body, 0, 0.9); ring(r * 0.68, s * w / 2, r * 0.6, s * (w / 2 - 0.035), rim, 0, s); ring(r * 0.6, s * (w / 2 - 0.09), r * 0.52, s * (w / 2 - 0.088), 0x0b0c0f, 0, s); this.mk(neon ? K.disc : K.body, 0, 0.9); ring(r * 0.52, s * (w / 2 - 0.085), r * 0.2, s * (w / 2 - 0.085), 0x6a6c70, 0, s); this.mk(K.body, 0, 0.6); ring(r * 0.2, s * (w / 2 - 0.05), 0, s * (w / 2 - 0.045), 0x1a1c20, 0, s);
       for (let k = 0; k < 5; k++) { const a = k / 5 * 6.2832; this.beam([x + s * (w / 2 - 0.05), y, z], [x + s * (w / 2 - 0.045), y + Math.sin(a) * r * 0.62, z + Math.cos(a) * r * 0.62], 0.055, rim); }
       if (neon) { this.mk(K.neon, 0, 0); ring(r * 0.70, s * (w / 2 + 0.004), r * 0.655, s * (w / 2 + 0.004), 0xffffff, 1, s); }
     }
@@ -52,7 +52,7 @@ export function playerModel() {
   // abitacolo
   const gh = [[1.02, 0.76], [0.42, 1.0], [-0.02, 1.155], [-0.42, 1.185], [-0.82, 1.165], [-1.35, 1.04], [-1.86, 0.9], [-1.86, 0.8], [1.02, 0.7]];
   const gd = off => (v, u) => { const t = ss(0.74, 1.18, v.y); v.x *= 0.87 - 0.24 * t; v.y -= 0.05 * Math.pow(Math.abs(u), 4) * t; v.y += off; if (v.z > 0.3) v.z -= 0.12 * u * u; };
-  b.mk(K.glass, 0, 1); b.loft(gh, HW, gd(0), 0x05070a, 10);
+  b.mk(K.glass, 0, 1, 0.98); b.loft(gh, HW, gd(0), 0x05070a, 10);
   b.mk(K.body, 1, 0.95); b.loft([[0.0, 1.155], [-0.42, 1.187], [-0.84, 1.167], [-0.84, 1.13], [-0.42, 1.14], [0.0, 1.12]], HW * 1.004, gd(0.012), 0xffffff, 10);
   const side = (z0, y0, z1, y1, t) => { for (const s of [-1, 1]) { const X = y => s * HW * (0.87 - 0.24 * ss(0.74, 1.18, y)); b.beam([X(y0), y0 - 0.02, z0 - (z0 > 0.3 ? 0.12 : 0)], [X(y1), y1 - 0.03, z1 - (z1 > 0.3 ? 0.12 : 0)], t, 0xffffff); } };
   side(1.0, 0.78, 0.0, 1.155, 0.06); side(-0.82, 1.17, -1.84, 0.92, 0.075); side(0.0, 1.16, -0.82, 1.172, 0.05); side(-0.52, 0.9, -0.62, 1.175, 0.09);
@@ -93,8 +93,9 @@ const saloon = (L, W, H, o = {}) => {
   b.mk(K.body, 1, 0.85); b.loft(p, W / 2, def, 0xffffff, 6);
   const c0 = o.cowl || L * 0.2, r0 = c0 - (o.rake || 0.62), r1 = o.r1 ?? z0 + L * 0.28, e = o.end ?? z0 + L * 0.12;
   const g = [[c0, hood], [r0, H - 0.05], [(r0 + r1) / 2, H], [r1, H - 0.04], [e, deck - 0.02], [e, deck - 0.1], [c0, hood - 0.08]], gd = k => (v, u) => { const t = ss(hood, H, v.y); v.x *= 0.93 - 0.17 * t; v.y -= 0.04 * Math.pow(Math.abs(u), 4) * t; v.y += k; };
-  b.mk(K.glass, 0, 1); b.loft(g, W / 2, gd(0), 0x07090c, 6); b.mk(K.body, 1, 0.85); b.loft([[r0, H - 0.05], [(r0 + r1) / 2, H], [r1, H - 0.04], [r1, H - 0.09], [r0, H - 0.1]], W / 2 * 1.01, gd(0.012), 0xffffff, 6);
+  b.mk(K.glass, 0, 1, H - 0.23); b.loft(g, W / 2, gd(0), 0x07090c, 6); b.mk(K.body, 1, 0.85); b.loft([[r0, H - 0.05], [(r0 + r1) / 2, H], [r1, H - 0.04], [r1, H - 0.09], [r0, H - 0.1]], W / 2 * 1.01, gd(0.012), 0xffffff, 6);
   for (const s of [-1, 1]) { const X = y => s * W / 2 * (0.94 - 0.17 * ss(hood, H, y)); b.beam([X(hood), hood, c0], [X(H), H - 0.06, r0], 0.055, 0xffffff); b.beam([X(deck), deck - 0.03, e], [X(H), H - 0.06, r1], 0.075, 0xffffff); const m = (r0 + r1) / 2; b.beam([X(hood), hood, m + 0.05], [X(H), H - 0.03, m], 0.07, 0xffffff); b.box(s * (W / 2 + 0.03), hood + 0.02, c0 - 0.25, 0.18, 0.1, 0.12, 0xffffff); }
+  { const m = (r0 + r1) / 2, X = W / 2 * 1.004, Y = hood - 0.02; b.mk(K.body, 0, 0.4); for (const s of [-1, 1]) { for (const [z, k] of [[c0 - 0.36, 0.06], [m, 0], [Math.max(r1 - 0.05, zr + 0.42), -0.1]]) b.beam([s * X * 0.985, Y, z], [s * X, 0.3, z + k], 0.013, 0x050506); b.box(s * X, 0.27, m - 0.05, 0.012, 0.012, L * 0.42, 0x050506); b.mk(K.body, 0, 0.95); for (const z of [m + 0.2, r1 + 0.16]) b.box(s * (X + 0.008), Y - 0.12, z, 0.02, 0.03, 0.15, 0x9a9ea4); b.mk(K.body, 0, 0.4); } b.box(0, hood - 0.2, z1 - 0.012, W * 0.5, 0.1, 0.03, 0x08090b); for (let k = -3; k <= 3; k++) b.box(k * W * 0.065, hood - 0.2, z1 + 0.004, 0.016, 0.1, 0.012, 0x7a7e84); }
   b.mk(K.body, 0, 0.2); b.box(0, 0.17, 0, W * 0.68, 0.4, L * 0.86, 0x08090b); b.mk(K.body, 0, 0.4); b.box(0, 0.24, z1 - 0.02, W * 0.86, 0.16, 0.1, 0x101114); b.box(0, 0.26, z0 + 0.03, W * 0.86, 0.16, 0.1, 0x101114);
   if (o.loose) b.slots = [[W / 2 - 0.1, zf], [W / 2 - 0.1, zr]].flatMap(([x, z]) => [[x, wr, z], [-x, wr, z]]); else for (const s of [-1, 1]) { b.wheel(s * (W / 2 - 0.12), wr, zf, wr, 0.2, 0x8a8e94); b.wheel(s * (W / 2 - 0.12), wr, zr, wr, 0.2, 0x8a8e94); }
   lamps(b, W, z1 - 0.02, z0 + 0.0, hood - 0.24, deck - 0.27, o.l || {});
@@ -113,8 +114,8 @@ function truck(loose) {
 }
 function coach(L, loose) {
   const b = new CarBag(), W = 2.42; b.mk(K.body, 1, 0.8); b.loft([[-L / 2, 0.4], [L / 2, 0.4], [L / 2 + 0.05, 1.0], [L / 2 - 0.02, 1.15], [-L / 2, 1.15]], W / 2, () => {}, 0xffffff, 4); b.loft([[-L / 2, 2.3], [L / 2 - 0.12, 2.3], [L / 2 - 0.2, 2.86], [L / 2 - 0.5, 2.98], [-L / 2 + 0.2, 2.98], [-L / 2, 2.8]], W / 2, () => {}, 0xffffff, 4);
-  b.mk(K.sign, 0, 0); b.box(0, 1.15, 0, W - 0.08, 1.16, L - 0.16, 0xfff0cc, 0.62, 0, 'nsew'); b.mk(K.body, 0, 0.4); const n = Math.floor(L / 1.76); for (let k = -n; k <= n; k++) b.box(0, 1.15, k * 0.88, W - 0.02, 1.16, 0.09, 0x202328, 0, 0, 'ew'); b.box(0, 0.42, 0, W * 0.8, 0.1, L * 0.96, 0x0a0b0d); for (let k = 0; k < L * 1.4; k++) b.box((k % 2 ? 1 : -1) * 0.82, 1.2, -L * 0.41 + k * 0.56, 0.42, 0.55 + (k * 7 % 4) * 0.05, 0.4, 0x15131a, 0, 0, 'nsewt');
-  b.mk(K.glass, 0, 1); b.box(0, 1.18, L / 2 - 0.02, W - 0.24, 1.06, 0.06, 0x0a0c10); b.mk(K.sign, 0, 0); b.box(0, 2.42, L / 2 - 0.12, 1.7, 0.3, 0.1, 0xff9a2a, 3.6); b.box(0, 2.4, -L / 2, 1.1, 0.28, 0.06, 0xff9a2a, 3); b.box(0, 1.25, -L / 2 - 0.01, 1.9, 0.9, 0.02, 0x9ac8e8, 0.25, 0, 'n');
+  b.mk(K.bus, 0, 0.9); b.box(0, 1.15, 0, W - 0.08, 1.16, L - 0.16, 0xfff0cc, 0.62, 0, 'nsew'); b.mk(K.body, 0, 0.4); const n = Math.floor(L / 1.76); for (let k = -n; k <= n; k++) b.box(0, 1.15, k * 0.88, W - 0.02, 1.16, 0.09, 0x202328, 0, 0, 'ew'); b.box(0, 0.42, 0, W * 0.8, 0.1, L * 0.96, 0x0a0b0d); for (let k = 0; k < L * 1.4; k++) b.box((k % 2 ? 1 : -1) * 0.82, 1.2, -L * 0.41 + k * 0.56, 0.42, 0.55 + (k * 7 % 4) * 0.05, 0.4, 0x15131a, 0, 0, 'nsewt');
+  b.mk(K.glass, 0, 1); b.box(0, 1.18, L / 2 - 0.02, W - 0.24, 1.06, 0.06, 0x0a0c10); b.mk(K.sign, 0, 0); b.box(0, 2.42, L / 2 - 0.12, 1.7, 0.3, 0.1, 0xff9a2a, 3.6); b.box(0, 2.4, -L / 2, 1.1, 0.28, 0.06, 0xff9a2a, 3); b.mk(K.body, 0, 0.4); b.box(0, 1.18, -L / 2 - 0.012, 2.06, 1.04, 0.02, 0x101216, 0, 0, 'n'); b.mk(K.bus, 0, 0.9); b.box(0, 1.25, -L / 2 - 0.03, 1.9, 0.9, 0.02, 0xfff0cc, 0.62, 0, 'n');
   const zf = L * 0.302, zr = -L * 0.281; if (loose) { b.slots = [[1.06, zf], [1.03, zr]].flatMap(([x, z]) => [[x, 0.46, z], [-x, 0.46, z]]); b.mk(K.body, 0, 0.5); b.box(0, 2.98, -L * 0.2, 1.4, 0.2, 1.6, 0xc8ccd0); b.box(0, 2.98, L * 0.22, 0.8, 0.12, 0.8, 0x8a8e94); } else for (const s of [-1, 1]) { b.wheel(s * 1.06, 0.46, zf, 0.46, 0.28, 0xa0a4a8); b.wheel(s * 1.03, 0.46, zr, 0.46, 0.34, 0xa0a4a8); } lamps(b, W, L / 2 + 0.05, -L / 2 - 0.02, 0.66, 0.72, { hw: 0.36, hh: 0.2, tw: 0.24, th: 0.34 }); return b;
 }
 
@@ -198,36 +199,79 @@ export const TYPES = [];
     add('autobus', b, L, W, 3.0, 5, [0x1f6a4a, 0xe8e2cc, 0x9a1f2a, 0x24428a], { yh: 0.76, yt: 0.86 }); }
 }
 
+// Quello che si specchia sulla carrozzeria: le facciate con vetrine e finestre, i lampioni che scorrono sul tetto, la strada bagnata sotto.
+const STREET = /* glsl */`
+  vec3 streetEnv(vec3 p, vec3 r){
+    vec2 u = abs(p.xz) * uMapInv; if (max(u.x, u.y) > .47) return envAt(p, r) * .8 + uAmb * .30 * smoothstep(-.1, .5, r.y);
+    float l = max(length(r.xz), .06), sl = r.y / l; vec2 d = r.xz / l; vec3 h = p + vec3(d.x, sl, d.y) * 9.5; float a = h.x * .93 + h.z * 1.07, w = fwidth(a) + fwidth(h.y);
+    vec3 nb = neonAt(h, 1.2), c; float k = floor(a / 4.6), f = abs(fract(a / 4.6) - .5), sh = h11(k + 3.7), fd = smoothstep(.5, 2.6, w);
+    float shop = smoothstep(.1, .5, h.y) * smoothstep(3.7, 3.0, h.y), pan = mix(smoothstep(.49, .42, f) * (.25 + 1.5 * sh * sh), .62, fd);
+    c = nb * shop * pan * 2.9 * (.35 + 1.5 * mix(smoothstep(.25, .75, textureLod(uNoise, vec2(a * .17, h.y * .21), clamp(log2(w * 40.), 0., 6.)).r), .45, fd));
+    vec2 q = vec2(a / 1.15, h.y / 2.1), id = floor(q), fq = fract(q); float hh = h21(id + 11.), win = step(.60, hh) * step(3.9, h.y) * smoothstep(.06, .34, fq.x) * smoothstep(.94, .66, fq.x) * smoothstep(.12, .40, fq.y) * smoothstep(.96, .70, fq.y); win = mix(win, .13 * step(3.9, h.y), smoothstep(.2, .8, w));
+    c += (hh > .84 ? vec3(.55,.75,1.) : vec3(1.,.74,.44)) * win * .34 * smoothstep(46., 14., h.y);
+    float sg = step(.80, h11(k * 1.7 + 9.)) * smoothstep(3.8, 4.4, h.y) * smoothstep(10.5, 9., h.y) * smoothstep(.34, .24, f); c += nb * sg * 3.4 * (1. - fd * .7);
+    float dn = smoothstep(.15, -.35, h.y - .2); c = c * (1. - dn) + neonAt(p + vec3(d.x, 0., d.y) * 4., 2.) * dn * .30;
+    if (r.y > .10) { vec2 g = p.xz + r.xz * (8.6 - p.y) / r.y; vec2 e = (fract(g / vec2(13.5)) - .5) * 13.5; float s = exp(-dot(e, e) * 1.1) * step(.5, h21(floor(g / 13.5))); c += neonAt(vec3(g.x, 0., g.y), 2.) * s * 5. * smoothstep(.10, .3, r.y); }
+    return c + skyTone(r.y) * (1. - dn);
+  }
+  // gocce ferme: scarto della normale e maschera
+  vec3 beads(vec2 p, float n){ vec2 c = floor(p * n), h = h22(c); float z = h21(c + 7.3); vec2 d = fract(p * n) - .5 - (h - .5) * .46; float r = .08 + .24 * z * z, m = smoothstep(r, r * .55, length(d)) * step(.42, z); return vec3(d / r * m, m); }`;
+
 export function carMaterial() {
   return mat({
     side: THREE.DoubleSide,
     vert: /* glsl */`
       attribute vec4 aCol, aKind; attribute vec4 iPaint, iState; // iState: freno, freccia, luci (2 = retromarcia), accento ; iPaint.w = seme
-      attribute vec3 iNeon; attribute vec4 iDmg; varying float vD; varying vec3 vP, vN, vC, vO; varying vec4 vK; varying float vPaint;
+      attribute vec3 iNeon; attribute vec4 iDmg; varying float vD; varying vec3 vP, vN, vC, vO, vL, vE, vG; varying vec4 vK; varying float vPaint;
       void main(){ vec3 q0 = position, n0 = normal; vD = 0.;
-        if (iDmg.x + iDmg.y + iDmg.z + iDmg.w > .01) { // lamiera accartocciata: a facce larghe, uguale per punti vicini così non si apre
-          vec4 zw = vec4(smoothstep(.55, 2., q0.z), smoothstep(.55, 2., -q0.z), smoothstep(.25, .85, q0.x), smoothstep(.25, .85, -q0.x)) * iDmg; float d = min(1., zw.x + zw.y + zw.z + zw.w); vec3 c = floor(q0 * vec3(2.6, 3.4, 2.6) + iPaint.w * 9. + .5); vec2 h = h22(c.xz + c.y * 7.3); float h1 = h21(c.zy + c.x * 3.1), hi = smoothstep(.12, .45, q0.y);
-          q0.z -= (zw.x - zw.y) * (.10 + .46 * h.x) * hi; q0.x -= (zw.z - zw.w) * (.05 + .24 * h.y) * hi; q0.y += (h1 - .55) * .34 * d * hi; q0.xz *= 1. + (h - .5) * .08 * d; n0 = normalize(n0 + (vec3(h, h1) - .5) * 1.9 * d); vD = d; }
-        vec4 w = modelMatrix * instanceMatrix * vec4(q0, 1.); vP = w.xyz; vN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * n0); vO = position + iPaint.w * 17.;
+        if (iDmg.x + iDmg.y + iDmg.z + iDmg.w > .01) { // lamiera ammaccata: un campo continuo, così le facce vicine restano unite
+          vec4 zw = vec4(smoothstep(.5, 2.1, q0.z), smoothstep(.5, 2.1, -q0.z), smoothstep(.2, .9, q0.x), smoothstep(.2, .9, -q0.x)) * iDmg; float d = min(1., zw.x + zw.y + zw.z + zw.w); vec2 sd = vec2(iPaint.w * 9.1, iPaint.w * 5.3);
+          vec4 h = textureLod(uNoise, q0.zy * vec2(.19, .26) + q0.x * .13 + sd, 0.), g = textureLod(uNoise, q0.xz * .31 + q0.y * .21 + sd.yx, 0.); float hi = smoothstep(.16, .5, q0.y);
+          q0.z -= (zw.x - zw.y) * (.05 + .30 * smoothstep(.3, .75, h.x)) * hi; q0.x -= (zw.z - zw.w) * (.03 + .15 * smoothstep(.3, .75, g.y)) * hi; q0.y += (g.z - .52) * .26 * d * hi; n0 = normalize(n0 + (vec3(h.y, g.x, h.w) - .5) * 1.5 * d); vD = d; }
+        vec4 w = modelMatrix * instanceMatrix * vec4(q0, 1.); mat3 M = mat3(modelMatrix) * mat3(instanceMatrix); vP = w.xyz; vN = normalize(M * n0); vO = position + iPaint.w * 17.; vL = q0; vE = transpose(M) * (cameraPosition - (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz); vG = iNeon * iState.w;
         float k = floor(aKind.x * 255. + .5), e = aCol.a * 8.; vec3 c = pow(aCol.rgb, vec3(2.2)); vPaint = aKind.y; c = mix(c, iPaint.rgb, vPaint);
         float blink = step(.5, fract(uTime * 1.4 + iPaint.w));
         if (k == 1.) e *= min(iState.z, 1.) * (iDmg.x > .5 && q0.x * (fract(iPaint.w * 3.) - .5) > 0. || iDmg.x > .85 ? .03 : 1.); else if (k == 2.) e *= (.62 + 2.1 * iState.x) * max(min(iState.z, 1.), iState.x);
         else if (k == 3.) { c = iNeon; e *= 4.2 * iState.w; } else if (k == 4.) e *= .02 + blink * step(.5, iState.y) ; else if (k == 5.) e *= .02 + blink * step(iState.y, -.5);
-        else if (k == 7.) e *= step(1.5, iState.z); else if (k == 9.) e *= step(.5, fract(uTime * 2.3)); else if (k == 10.) e *= step(fract(uTime * 2.3), .5); vC = c; vK = vec4(k, aKind.z, e, 0.);
+        else if (k == 7.) e *= step(1.5, iState.z); else if (k == 9.) e *= step(.5, fract(uTime * 2.3)); else if (k == 10.) e *= step(fract(uTime * 2.3), .5);
+        else if (k == 11. || k == 12.) e = 0.; vC = c; vK = vec4(k, aKind.z, e, k == 11. ? iState.x : aKind.w * 2.55);
         gl_Position = projectionMatrix * viewMatrix * w; }`,
     frag: /* glsl */`
-      varying vec3 vP, vN, vC, vO; varying vec4 vK; varying float vPaint, vD;
-      void main(){ vec3 V = normalize(cameraPosition - vP), N = normalize(vN); float d = length(cameraPosition - vP);
-        float nr = smoothstep(26., 5., d);
-        // gocce e rivoli sulla carrozzeria
-        vec2 q = abs(N.y) > .6 ? vO.xz * 2.3 : vec2(vO.z * 2.3, vO.y * 1.1 + uTime * .10); vec4 t = texture2D(uNoise, q), t2 = texture2D(uNoise, q * 3.7);
-        vec2 b = (t2.rb - .5) * smoothstep(.45,.75, t.b); N = normalize(N + vec3(b.x, 0., b.y) * .34 * nr); if (dot(N, V) < 0.) N = reflect(N, V);
-        float fr = pow(1. - max(dot(V, N), 0.), 4.), g = vK.y; vec3 R = reflect(-V, N), base = vC; if (vD > .02) { float s = texture2D(uNoise, vO.zy * 1.1 + vO.x * .7).b, r = texture2D(uNoise, vec2(vO.z * .35, vO.y * 5.) + vO.x).r, m = smoothstep(.70 - .42 * vD, .76 - .30 * vD, s) * step(.01, vPaint) * min(1., vD * 2.5); base = mix(base, vec3(.16,.165,.17), m * .55); base = mix(base, vec3(.02), smoothstep(.62 - .25 * vD, .68 - .22 * vD, texture2D(uNoise, vO.xz * .8 + vO.y).g) * vD * .8 * step(.01, vPaint)); base += vec3(.42) * smoothstep(.63, .70, r) * min(1., vD * 1.6) * vPaint; g *= 1. - .6 * vD; }
-        vec3 L = lightAt(vP, N); L /= 1. + .55 * max(L.r, max(L.g, L.b)); float under = smoothstep(-.9, .2, N.y);
-        vec3 col = base * L * (1.25 - .5 * g) * (.35 + .65 * under);
-        col += envAt(vP, R) * mix(.03, mix(.30, 1.15, fr), g) * (vK.x > 7.5 ? 1.25 : 1.) * mix(vec3(1.), .45 + vC, vPaint * .6);
-        col += pow(max(R.y, 0.), 40.) * g * (skyTone(1.) * 4. + neonAt(vP, 1.) * .8);
-        vec3 bead = neonAt(vP, 1.) * smoothstep(.83,.95, t2.r) * smoothstep(.5,.7,t.b) * nr * .5; col += bead * g;
+      varying vec3 vP, vN, vC, vO, vL, vE, vG; varying vec4 vK; varying float vPaint, vD;
+      ${STREET}
+      float rbox(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+      // dietro i vetri: sedili, chi guida, il cruscotto acceso
+      vec3 cabin(float eye){ vec3 rd = normalize(vL - vE), c = vec3(.004,.005,.007), amb = neonAt(vP, 3.) * .10 + skyTone(.3) * .5; float up = eye - .98; vec4 T = vec4(-.62, -.22, .42, .56); 
+        for (int i = 0; i < 4; i++) { int j = rd.z > 0. ? 3 - i : i; float z = T[j], t = (z - vL.z) / rd.z; if (t < 0.) continue; vec3 q = vL + rd * t; q.y -= up; if (abs(q.x) > .78 || q.y > 1.12 || q.y < .3) continue; float ax = abs(q.x);
+          if (j == 0) { float s = min(rbox(vec2(ax, q.y), vec2(.36,.62), vec2(.22,.25), .09), rbox(vec2(ax, q.y), vec2(.36,.985), vec2(.125,.075), .05)); c = mix(c, vec3(.05,.045,.05) * (amb * 5. + .02), smoothstep(.012, -.012, s)); }
+          else if (j == 1) { float s = min(length((vec2(q.x + .36, q.y) - vec2(0., .985)) * vec2(1.12, 1.)) - .105, rbox(vec2(q.x + .36, q.y), vec2(0., .70), vec2(.205, .19), .12)); float m = smoothstep(.012, -.012, s); c = mix(c, vec3(.030,.026,.030) * (amb * 5. + .04) + vec3(.010,.050,.055) * smoothstep(1.08, .72, q.y) * step(rd.z, 0.), m); }
+          else if (j == 2) { float w = abs(length((vec2(q.x + .36, q.y) - vec2(0., .72))) - .155) - .012; c = mix(c, vec3(.012), smoothstep(.010, -.004, w)); }
+          else { float dsh = smoothstep(.80, .77, q.y); c = mix(c, vec3(.010,.011,.013), dsh); c += vec3(.10,.95,.85) * smoothstep(.012, -.004, rbox(q.xy, vec2(-.36, .745), vec2(.13, .022), .02)) * 1.1 + vec3(1.,.45,.10) * smoothstep(.010, -.004, rbox(q.xy, vec2(.0, .70), vec2(.07, .03), .01)) * .8; } }
+        return c; }
+      // autobus: luci al neon, sedili e gente che torna a casa
+      vec3 saloon(){ vec3 rd = normalize(vL - vE), W = vec3(1.02,.90,.70) * .74; rd = sign(rd) * max(abs(rd), 1e-4); vec2 t = vec2((rd.x > 0. ? 1.12 : -1.12) - vL.x, (rd.y > 0. ? 2.27 : .62) - vL.y) / rd.xy; float m = min(t.x, t.y); vec3 q = vL + rd * m, c;
+        if (m == t.y) c = rd.y > 0. ? W * (.50 + 2.4 * smoothstep(.17, .11, abs(abs(q.x) - .46)) * step(.12, fract(q.z * .55))) : W * .12; else { float f = abs(fract(q.z / .88) - .5), win = step(f, .43) * step(1.2, q.y) * step(q.y, 2.0); c = mix(W * (.42 + .2 * step(2.0, q.y)), vec3(.018,.024,.040) + neonAt(vP, 3.) * .10, win); if (q.y > 2.02) c = mix(c, vec3(.9,.35,.25) * step(.45, h21(vec2(floor(q.z / .7), 3.))) + vec3(.15,.4,.7) * .5, .6 * step(abs(fract(q.z / .7) - .5), .46)); }
+        for (int i = 0; i < 2; i++) { float x = (i == 0 ? sign(rd.x) : -sign(rd.x)) * .66, tt = (x - vL.x) / rd.x; if (tt < 0. || tt > m) continue; vec3 p = vL + rd * tt; float r = floor(p.z / .86), f = p.z / .86 - r - .5; vec2 h = h22(vec2(r + 40., x > 0. ? 5. : 9.) + floor(vO.x / 17.)); float z = f * .86;
+          float body = min(length(vec2(z - .06, (p.y - 1.86 + h.y * .08) * .86)) - .105, rbox(vec2(z, p.y), vec2(.04, 1.42), vec2(.17, .32), .13)); if (h.x > .42) c = mix(c, vec3(.03,.028,.04) + W * .10 * vec3(h.y, .5, 1. - h.y), smoothstep(.012, -.012, body)); c = mix(c, W * vec3(.10,.16,.34), smoothstep(.012, -.012, rbox(vec2(z, p.y), vec2(-.24, 1.18), vec2(.075, .46), .05))); }
+        return c; }
+      void main(){ vec3 V = normalize(cameraPosition - vP), N0 = normalize(vN); if (dot(N0, V) < 0.) N0 = N0 - 2. * dot(N0, V) * V; vec3 N = N0; float d = length(cameraPosition - vP), g = vK.y, nr = smoothstep(17., 4., d) * step(.3, g), top = smoothstep(.5, .8, abs(N0.y)), dm = 0.;
+        if (nr > .01) { // gocce che stanno ferme sul tetto e rivoli che scendono sui fianchi
+          vec2 q = top > .5 ? vO.xz : vec2(vO.z, vO.y); float px = fwidth(q.x) + fwidth(q.y), ka = smoothstep(.013, .004, px), kb = smoothstep(.030, .010, px); vec3 a = beads(q, 34.) * ka, b = beads(q + 3.1, 15.) * kb; vec2 o = a.xy * .8 + b.xy; dm = max(a.z * .8, b.z);
+          if (top < .5) { float cx = vO.z * 11., ci = floor(cx), hc = h11(ci + 2.3); float yy = fract(vO.y * .55 + uTime * (.05 + .16 * hc) + hc * 7.), wx = fract(cx) - .5 + .16 * sin(vO.y * 21. + hc * 30.), tr = smoothstep(.13, .03, abs(wx)) * step(.55, hc) * smoothstep(0., .10, yy) * smoothstep(.75, .10, yy); o += vec2(wx * 7. * tr, 0.); dm = max(dm, tr * .8); }
+          N = normalize(N0 + (top > .5 ? vec3(o.x, 0., o.y) : vec3(N0.z * o.x, o.y, -N0.x * o.x)) * .55 * nr); dm *= nr; }
+        float nv = max(dot(V, N), 0.), F = .045 + .955 * pow(1. - nv, 5.); vec3 R = reflect(-V, N), R0 = reflect(-V, N0), base = vC;
+        if (vD > .02) { float s = texture2D(uNoise, vO.zy * 1.1 + vO.x * .7).b, r = texture2D(uNoise, vec2(vO.z * .35, vO.y * 5.) + vO.x).r, m = smoothstep(.74 - .30 * vD, .80 - .24 * vD, s) * step(.01, vPaint) * min(1., vD * 2.); base = mix(base, vec3(.12,.125,.13), m * .5); base = mix(base, vec3(.02), smoothstep(.66 - .22 * vD, .74 - .20 * vD, texture2D(uNoise, vO.xz * .8 + vO.y).g) * vD * .7 * step(.01, vPaint)); base += vec3(.30) * smoothstep(.66, .72, r) * min(1., vD * 1.4) * vPaint; g *= 1. - .5 * vD; }
+        vec3 L = lightAt(vP, N0); L /= 1. + .55 * max(L.r, max(L.g, L.b)); float under = smoothstep(-.9, .2, N0.y); vec3 env = d < 70. ? streetEnv(vP, R) : envAt(vP, R), col;
+        if (vK.x > 7.5 && vK.x < 8.5) { // vetro
+          col = vK.w > .2 && d < 32. ? cabin(vK.w) : vec3(.006,.008,.010); col = col * (1. - F) + env * (F * 1.15 + .035) + neonAt(vP, 1.) * dm * .10; }
+        else if (vK.x > 11.5) col = (d < 45. ? mix(saloon(), vec3(1.,.87,.60) * .42, smoothstep(26., 45., d)) : vec3(1.,.87,.60) * .42) * (1. - F) + env * (F * .9 + .03);
+        else if (vPaint > .5) { // smalto: colore, scaglie metalliche, trasparente lucido sopra
+          float fl = h21(floor(vO.xz * 260.) + floor(vO.y * 260.)) * smoothstep(7., 2., d), e2 = pow(1. - nv, 2.); vec3 soft = neonAt(vP + R0 * 7., 2.6) * exp(-abs(R0.y - .1) * 1.3) * 1.25 + skyTone(R0.y) * 1.4 + uAmb * .5;
+          col = base * L * .44 * (.35 + .65 * under) + soft * (base * 1.25 + .012) * (.55 + .45 * e2) * (1. + (fl - .5) * .7) * g + env * (F * 1.25 + .10) * g; }
+        else col = base * L * (1.2 - .5 * g) * (.35 + .65 * under) + env * mix(.03, .16 + F, g) * g * (vK.x < .5 && g > .85 ? base * 2.2 + .25 : vec3(1.));
+        col += neonAt(vP, 1.) * dm * smoothstep(.2, .9, 1. - abs(dot(N, N0))) * .5 * g;
+        col += vG * (base * .85 + .05) * smoothstep(.62, .14, vL.y) * smoothstep(.75, .1, abs(N0.y - .1)) * .34 * step(vK.x, .5);
+        if (vK.x > 10.5) { float h = vK.w; col += vec3(1.,.16,.02) * h * h * (1.6 + 2.6 * h) * (.7 + .3 * sin(length(vL.zy) * 260.)); }
         col += vC * vK.z; gl_FragColor = vec4(fogIt(col, vP), 1.); }`
   });
 }

@@ -157,8 +157,8 @@ export class Vehicle {
 }
 
 // ammaccature: ogni zona della carrozzeria ricorda i colpi presi. nx, nz: dall'ostacolo verso l'auto
-export const BODY = { on: true };
-export function dent(v, nx, nz, k, yaw = v.yaw) { if (k < 2.5 || !BODY.on) return; const D = v.dmg ||= [0, 0, 0, 0], s = Math.sin(yaw), c = Math.cos(yaw), f = -(nx * s + nz * c), l = -(nx * c - nz * s), q = Math.min(0.34, (k - 2) * 0.021); if (f > 0.25) D[0] = Math.min(1, D[0] + q * f); else if (f < -0.25) D[1] = Math.min(1, D[1] - q * f); if (l > 0.25) D[2] = Math.min(1, D[2] + q * l); else if (l < -0.25) D[3] = Math.min(1, D[3] - q * l); v.dents = (v.dents || 0) + 1; }
+export const BODY = { on: true, k: 1 };
+export function dent(v, nx, nz, k, yaw = v.yaw) { if (k < 2.5 || !BODY.on) return; const D = v.dmg ||= [0, 0, 0, 0], s = Math.sin(yaw), c = Math.cos(yaw), f = -(nx * s + nz * c), l = -(nx * c - nz * s), q = Math.min(0.34, (k - 2) * 0.021) * BODY.k; if (f > 0.25) D[0] = Math.min(1, D[0] + q * f); else if (f < -0.25) D[1] = Math.min(1, D[1] - q * f); if (l > 0.25) D[2] = Math.min(1, D[2] + q * l); else if (l < -0.25) D[3] = Math.min(1, D[3] - q * l); v.dents = (v.dents || 0) + 1; }
 export const wreck = v => (v.dmg ? v.dmg[0] + v.dmg[1] + v.dmg[2] + v.dmg[3] : 0);
 
 // scia: quanto si è riparati da un'auto davanti, da 0 a 1

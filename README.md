@@ -21,6 +21,9 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 - **Mestieri di città**: consegne, turni in taxi con clienti di umore diverso, pattuglia al volante di un'auto della polizia
 - **Polizia**: chi investe un passante o colleziona multe viene ricercato, da una a tre volanti, con posti di blocco e strisce chiodate. Autovelox e telecamere ai semafori si possono spegnere
 - **Meteo**: piove sempre, ma arrivano temporali, nebbia e strade allagate
+- **Vetrine vere**: dietro il vetro c'è una stanza in profondità, con scaffali, luci e gente che si muove. Sugli autobus i passeggeri tornano a casa
+- **Scie e fiammate**: luci di coda che restano nell'aria, acqua smossa dalle ruote, scarichi che scoppiano in cambiata, scintille negli urti
+- **Aria viva**: mezzi volanti sopra i viali, petali vicino ai ciliegi, foglie, neve, lucciole e braci secondo il posto, erba che si piega al vento
 - **Ammaccature** visibili su tutte le auto, da riparare in garage
 - **Guardie e ladri online** e **sfida via link**: un giro intero, con il fantasma, dentro un indirizzo da mandare a un amico
 - **Auto solide**: gli urti sono controllati 120 volte al secondo fra tutte le auto, e il traffico agli incroci si dà la precedenza
@@ -80,6 +83,7 @@ npx serve .
 | `js/main.js` | avvio, stati di gioco, visuali, ciclo di simulazione e disegno, salvataggi |
 | `js/menus.js`, `js/hud.js`, `js/input.js` | menu, garage e stanza online, quadro strumenti, comandi |
 | `js/touch.js`, `js/shell.js`, `css/phone.css` | comandi a sfioramento, schermo intero e installazione, aspetto sul telefono |
+| `css/motion.css` | animazioni di menu, conto alla rovescia, posizione e cambi di scena |
 | `sw.js`, `manifest.webmanifest` | gioco senza rete e icona sulla schermata Home |
 | `js/tracks.js`, `js/trackview.js` | tracciati, traiettoria ideale, allestimento e ostacoli delle piste |
 | `js/world.js`, `js/ribbon.js`, `js/land.js` | terreno e strade fuori città, geometria dei tracciati, paesaggi |
@@ -94,6 +98,8 @@ npx serve .
 | `js/net.js` | stanze e sincronizzazione online |
 | `js/vehicles.js`, `js/cars.js`, `js/fleet.js`, `js/player.js` | numeri, modelli e dinamica di guida dei mezzi |
 | `js/layout.js`, `js/city.js`, `js/bag.js`, `js/config.js` | pianta della città, edifici, insegne, quartieri, qualità grafica |
+| `js/carfx.js`, `js/trails.js` | scie, fiammate, scintille, schizzi delle auto |
+| `js/shops.js`, `js/grass.js`, `js/motes.js`, `js/flyers.js` | interni delle vetrine, erba, petali e neve, traffico in volo |
 | `js/textures.js`, `js/shaders.js`, `js/ground.js`, `js/sky.js`, `js/post.js`, `js/fx.js` | texture, luce neon, asfalto bagnato, pioggia, bloom, effetti |
 | `js/traffic.js`, `js/people.js`, `js/missions.js` | traffico, passanti, consegne |
 | `js/music.js`, `js/sound.js` | radio ed effetti sonori con Web Audio |

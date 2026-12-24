@@ -16,7 +16,7 @@ export function buildSky() {
       float a = texture2D(uNoise, q * .045 + uTime * .0016).g, b = texture2D(uNoise, q * .13 - uTime * .0028).b; float cl = smoothstep(.28,.72, a * .72 + b * .34);
       vec3 low = uHaze * .42 + vec3(.004,.007,.014) + neonAt(cameraPosition + vec3(d.x,0.,d.z) * 90., 5.5) * .15;
       vec3 c = mix(low, vec3(.006,.009,.018) + uHaze * .10, smoothstep(0.,.55,up)); float out1 = smoothstep(750., 1000., max(abs(cameraPosition.x), abs(cameraPosition.z))); if (out1 > 0.) { float to = max(dot(normalize(d.xz + 1e-5), normalize(-cameraPosition.xz)), 0.); c += out1 * (vec3(.20,.07,.17) * pow(to, 5.) + vec3(.03,.05,.09) * pow(to, 2.)) * exp(-up * 6.5) * (.7 + .8 * cl) * .55 + out1 * uAmb * .10 * (1. - up); } c += (uHaze * .26 + vec3(.008,.008,.014)) * cl * smoothstep(.02,.35,up) * (1. - .55 * up);
-      float bolt = uFlash * (.25 + 1.7 * cl * smoothstep(.1,.5,a)); c += bolt * vec3(.36,.44,.68); gl_FragColor = vec4(c, 1.); }` });
+      if (out1 > 0.) { float rim = smoothstep(.30,.62, a) * smoothstep(.80,.50, a), hi = smoothstep(.0, .12, up); vec2 wq = q + (vec2(b, a) - .5) * 1.6; float b2 = texture2D(uNoise, wq * .017 - uTime * .0009).r * .50 + texture2D(uNoise, wq * .047 + uTime * .0012).g * .30 + texture2D(uNoise, wq * .15 - uTime * .002).b * .20, dk = smoothstep(.30, .72, b2); c = mix(c, c * .62, out1 * dk); c += out1 * hi * (uAmb * .22 + uHaze * .16 + vec3(.010,.014,.024)) * (rim * rim * 1.1 + cl * .12) * (1. - .68 * dk) * (1. - .5 * up); } float bolt = uFlash * (.25 + 1.7 * cl * smoothstep(.1,.5,a)); c += bolt * vec3(.36,.44,.68); gl_FragColor = vec4(c, 1.); }` });
   const o = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); o.frustumCulled = false; o.renderOrder = -10; return o;
 }
 
@@ -29,7 +29,7 @@ export function buildRain(quality) {
         vec3 q = p - dir * L * position.y; vec3 v = q - cameraPosition; float d = length(v); vec3 s = normalize(cross(dir, v)); float w0 = .0055 + .004 * iA.w, w = max(w0, d * uPx * .75); q += s * w * position.x;
         float inside = smoothstep(.5,.40, abs(fract(iA.x + uOff.x - uCen.x / B.x) - .5)) * smoothstep(.5,.40, abs(fract(iA.z + uOff.z - uCen.z / B.z) - .5));
         vec3 l = p - uHeadP; float hd = length(l); float cone = smoothstep(.86,.985, dot(l / max(hd,.1), uHeadD)); 
-        vC = (neonAt(p, 1.) * exp(-aground(p) * .05) * .62 + skyTone(.3) * 1.7 + vec3(.016,.018,.022) + vec3(1.,.95,.86) * uHead * cone * .55 / (1. + hd * hd * .016)) * min(1., w0 / w) * inside * smoothstep(.6, 2.2, d) * step(iA.w, uAmt); vQ = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); if (p.y < textureLod(uGroundH, p.xz * uLandInv + .5, 0.).r - .4) gl_Position = vec4(2.,2.,2.,1.); }`,
+        vC = (neonAt(p, 1.) * exp(-aground(p) * .05) * .62 + skyTone(.3) * 1.7 + vec3(.016,.018,.022) + vec3(1.,.95,.86) * uHead * cone * .55 / (1. + hd * hd * .016)) * min(1., w0 / w) * inside * smoothstep(.6, 2.2, d) * step(iA.w, uAmt) * mix(1., .40, smoothstep(23., 58., length(uRel))); vQ = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.); if (p.y < textureLod(uGroundH, p.xz * uLandInv + .5, 0.).r - .4) gl_Position = vec4(2.,2.,2.,1.); }`,
     frag: 'varying vec3 vC; varying vec2 vQ; void main(){ gl_FragColor = vec4(vC * (1. - abs(vQ.x)) * smoothstep(0.,.25,vQ.y) * smoothstep(1.,.4,vQ.y) * 2.1, 1.); }' });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 20; o.layers.set(1); return o;
 }

@@ -1,6 +1,7 @@
 // Tutte le texture nascono qui, disegnate su canvas: rumore, facciate, insegne, vetrine, maxischermi.
 
 import * as THREE from 'three';
+import { shopArt, SHOPS } from './shops.js';
 import { rng } from './config.js';
 
 const FALL = '"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans CJK JP",sans-serif';
@@ -17,7 +18,7 @@ const HORI = ['ネオン横丁', '深夜食堂', '電気街口', '雨具専門�
   '夜鳴きそば', '回転寿司 渦', '無人交番', '義眼・義手', 'HOTARU', 'KAIRO', 'NOX', 'MIZU', 'OBORO', 'TANUKI', 'KUMO', 'SORAMIMI',
   '酒 ビール 酒', '大人気', '二十四時間', '焼肉 炎', '電脳カフェ', '薬 くすり', 'パチンコ', '質 高価買取', 'カラオケ館', 'AMEFURI', '本日雨', '古時計'];
 const SHOP = ['コンビニ よる', 'らーめん 夜鳴き', 'パチンコ 銀河', '居酒屋 だるま', '休業', 'カラオケ 声', 'ゲーム 天国', '薬 くすり', '寿司 渦', '喫茶 ポラリス', 'コインランドリー', '電脳部品', '花 はな', '総合受付', '酒 さけ', '宿 カプセル'];
-const EXTRA = '雨は止まない夜を走れ新発売傘電池記憶あなたのを買います水冷たい月面旅行今すぐ眠らない街全自動恋人喉が渇いた営業中満員注意高速出口停止一方通行駐車場案内東西南北番線急行';
+const EXTRA = '醤油味噌塩餃子焼豚麦酒大盛鳥枝豆刺身冷奴日本酎梅愛夢夜海貸売求薬珈琲樽米雨行雨は止まない夜を走れ新発売傘電池記憶あなたのを買います水冷たい月面旅行今すぐ眠らない街全自動恋人喉が渇いた営業中満員注意高速出口停止一方通行駐車場案内東西南北番線急行';
 
 export function fontText() {
   return [...new Set((VERT.join('') + HORI.join('') + SHOP.join('') + EXTRA + '夜行ー0123456789:%!?+-/KMHhkm').split(''))].join('').replace(/\s/g, '');
@@ -247,44 +248,6 @@ const ICONS = [
   (g, t) => { t('#ff5fa8', () => { for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + k * Math.PI * 0.4; g.beginPath(); g.ellipse(128 + Math.cos(a) * 46, 128 + Math.sin(a) * 46, 40, 25, a, 0, 7); g.stroke(); } }); t('#ffe04a', () => { g.beginPath(); g.arc(128, 128, 9, 0, 7); g.stroke(); }); }
 ];
 
-function shop(g, R, x, y, k) { // vetrina 512x256, 2 moduli da 256
-  const W = 512, H = 256, name = SHOP[k];
-  g.save(); g.beginPath(); g.rect(x, y, W, H); g.clip(); g.translate(x, y);
-  const [bg, fg] = BOX[(k * 3) % BOX.length];
-  const inside = (a, b) => { const gr = g.createLinearGradient(0, 60, 0, H); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 56, W, H - 56); };
-  const shelves = (y0, cols, y1 = 226) => { for (let s = y0; s < y1; s += 26) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(10, s + 20, W - 20, 4); for (let q = 14; q < W - 20; q += R.range(8, 15)) { g.fillStyle = R.pick(cols); g.fillRect(q, s + R.range(2, 9), R.range(5, 10), 14); } } };
-  const frame = n => { g.fillStyle = '#16181c'; for (let q = 0; q <= n; q++) g.fillRect(q * W / n - 3, 56, 6, H); g.fillRect(0, H - 14, W, 14); g.fillRect(0, 52, W, 6); };
-  const noren = (col, tx, n) => { for (let q = 0; q < n; q++) { g.fillStyle = col; g.fillRect(150 + q * 54, 62, 50, 74); g.fillStyle = '#fff'; g.font = `38px ${FONT.dela}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tx[q % tx.length], 175 + q * 54, 100); } };
-  const folk = n => { g.fillStyle = 'rgba(14,10,16,.92)'; for (let q = 0; q < n; q++) { const px = R.range(40, W - 40), s = R.range(0.9, 1.1); g.beginPath(); g.arc(px, 142, 11 * s, 0, 7); g.fill(); g.beginPath(); g.roundRect(px - 17 * s, 156, 34 * s, 90, 13); g.fill(); } };
-  switch (k) {
-    case 0: inside('#f4fbff', '#cfe4ea'); shelves(86, ['#e03a3a', '#f2b632', '#3a77d8', '#37a35c', '#fff', '#8b4fc0']); folk(2); frame(4); break;
-    case 1: inside('#ffd79a', '#a9541b'); folk(4); g.fillStyle = '#5a2b12'; g.fillRect(0, 196, W, 60); noren('#b5121f', 'らーめん', 4); break;
-    case 2: inside('#ff3f9e', '#3a0c6a'); for (let q = 0; q < 14; q++) { g.fillStyle = R.pick(['#ffe04a', '#19dfff', '#ff2d6f', '#35ff9e', '#fff']); g.fillRect(12 + q * 36, 92, 28, 92); g.fillStyle = '#16111f'; g.beginPath(); g.arc(26 + q * 36, 128, 11, 0, 7); g.fill(); } folk(5); frame(4); break;
-    case 3: inside('#ffb866', '#6a2b10'); g.fillStyle = '#3b1c0d'; for (let q = 0; q < W; q += 22) g.fillRect(q, 56, 5, 200); folk(3); noren('#1b2f63', '酒処だるま', 5); break;
-    case 13: { // atrio di una torre
-      inside('#e9f3ff', '#8fa8c0'); g.fillStyle = '#d9c4a4'; g.fillRect(0, 56, W, 96); for (let q = 0; q < W; q += 32) { g.fillStyle = q % 64 ? 'rgba(90,60,30,.22)' : 'rgba(255,255,255,.18)'; g.fillRect(q, 56, 30, 96); }
-      const fl = g.createLinearGradient(0, 152, 0, H); fl.addColorStop(0, '#f2f0ea'); fl.addColorStop(1, '#5d6670'); g.fillStyle = fl; g.fillRect(0, 152, W, 104);
-      for (let q = 0; q < 3; q++) { g.fillStyle = '#8f9aa6'; g.fillRect(40 + q * 62, 84, 44, 70); g.fillStyle = '#5c6772'; g.fillRect(61 + q * 62, 84, 2, 70); g.fillStyle = '#ff6a3a'; g.fillRect(56 + q * 62, 74, 12, 5); }
-      g.fillStyle = '#3b2c22'; g.fillRect(300, 128, 150, 42); g.fillStyle = '#fff3d8'; g.fillRect(300, 126, 150, 5); for (let q = 0; q < 6; q++) { g.fillStyle = '#fffbe8'; g.fillRect(24 + q * 84, 58, 52, 7); } g.fillStyle = '#1d3a26'; for (const px of [264, 478]) for (let q = 0; q < 14; q++) { g.beginPath(); g.ellipse(px + R.range(-16, 16), R.range(96, 166), 6, 17, R() * 3, 0, 7); g.fill(); } folk(3); frame(5); break; }
-    case 4: g.fillStyle = k === 4 ? '#7d828a' : '#5e7a6a'; g.fillRect(0, 56, W, 200); for (let q = 56; q < H; q += 9) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, q, W, 3); } g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = R.pick(['#ff2d8f', '#19dfff']); g.font = `96px ${FONT.reg}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.strokeText('雨', 150, 160); g.fillStyle = '#ffe04a'; g.fillText('夜行', 330, 168); g.strokeStyle = '#111'; g.lineWidth = 3; g.strokeText('夜行', 330, 168); break;
-    case 5: inside('#6a2cff', '#150a3a'); for (let q = 0; q < 26; q++) { g.fillStyle = `hsla(${R.range(260, 340)},100%,70%,.85)`; g.beginPath(); g.arc(R() * W, R.range(70, 200), R.range(3, 12), 0, 7); g.fill(); } folk(3); frame(3); break;
-    case 6: inside('#19244f', '#0a0d24'); for (let q = 0; q < 7; q++) { g.fillStyle = '#0a0a12'; g.fillRect(16 + q * 71, 92, 56, 140); g.fillStyle = R.pick(['#19dfff', '#ff2d6f', '#35ff9e', '#ffe04a']); g.fillRect(22 + q * 71, 104, 44, 42); g.fillStyle = '#fff'; g.fillRect(26 + q * 71, 98, 36, 4); } folk(3); frame(4); break;
-    case 7: inside('#eafff2', '#a9e4c4'); shelves(80, ['#fff', '#37a35c', '#f25b7a', '#5fc3e8', '#ffd84a']); frame(4); break;
-    case 8: inside('#fff0d2', '#b98a55'); g.fillStyle = '#6a4322'; g.fillRect(0, 180, W, 76); for (let q = 0; q < 12; q++) { g.fillStyle = '#fff'; g.fillRect(16 + q * 42, 168, 26, 10); g.fillStyle = R.pick(['#ff6a4a', '#ff9a6a', '#c92a3a', '#ffcf5a']); g.fillRect(16 + q * 42, 160, 26, 9); } folk(3); noren('#12327a', '寿司渦', 3); break;
-    case 9: inside('#ffcf8a', '#7a4320'); for (let q = 0; q < 5; q++) { g.fillStyle = '#fff2c8'; g.beginPath(); g.arc(50 + q * 104, 92, 15, 0, 7); g.fill(); } folk(4); frame(5); break;
-    case 10: inside('#e7f7ff', '#9ccbe0'); for (let r = 0; r < 2; r++) for (let q = 0; q < 8; q++) { g.fillStyle = '#f7fafc'; g.fillRect(12 + q * 62, 84 + r * 74, 54, 66); g.fillStyle = '#27506a'; g.beginPath(); g.arc(39 + q * 62, 120 + r * 74, 19, 0, 7); g.fill(); g.strokeStyle = '#8aa7b5'; g.lineWidth = 4; g.stroke(); } folk(1); frame(4); break;
-    case 11: inside('#bfe9ff', '#2a5470'); shelves(74, ['#1c2a36', '#2f7dd0', '#38ffb0', '#ff5a2a', '#dfe7ea', '#1b1f26']); folk(2); frame(4); break;
-    case 12: inside('#ffe9f2', '#7aa77a'); for (let q = 0; q < 120; q++) { g.fillStyle = R.pick(['#ff5fa8', '#ff3a4a', '#ffd84a', '#fff', '#b35cff', '#3f8a4a', '#2f6d3a']); g.beginPath(); g.arc(R() * W, R.range(130, 240), R.range(5, 12), 0, 7); g.fill(); } folk(1); frame(3); break;
-    case 14: inside('#ffdf9e', '#8a4a1a'); shelves(80, ['#1f5a36', '#6a3a16', '#e9e4d4', '#c2121f', '#20306a']); frame(4); break;
-    default: inside('#ffe6c8', '#5a4a5a'); for (let r = 0; r < 3; r++) for (let q = 0; q < 8; q++) { g.fillStyle = '#171a22'; g.beginPath(); g.roundRect(10 + q * 63, 72 + r * 56, 54, 46, 12); g.fill(); g.fillStyle = R.chance(0.5) ? '#ffc878' : '#3b6f9a'; g.beginPath(); g.roundRect(15 + q * 63, 77 + r * 56, 44, 36, 9); g.fill(); }
-  }
-  // fascia con il nome
-  g.fillStyle = k === 4 || k === 13 ? '#3a3d42' : bg; g.fillRect(0, 0, W, 54); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(0, 0, W, 5);
-  if (k === 0) { g.fillStyle = '#18a558'; g.fillRect(0, 38, W, 8); g.fillStyle = '#ff7a1f'; g.fillRect(0, 46, W, 8); }
-  g.fillStyle = k === 4 ? '#8d9299' : fg; g.font = `40px ${FONT.dela}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name, W / 2, 28, W - 30);
-  g.restore();
-}
-
 function screen(g, R, x, y, w, h, k) { // manifesti luminosi per maxischermi
   g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); g.translate(x, y);
   const bg = (a, b) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, w, h); };
@@ -332,7 +295,7 @@ export function signAtlas(k = 1) {
       ICONS[i % 12](g, (c, p) => tube(g, c, 11, p)); g.restore(); reg.icon.push(r); list.push(r); }
     flush(g, 1, list); }
   { const g = mk(), list = [];
-    for (let i = 0; i < 16; i++) { const r = { x: (i % 4) * 512, y: (i >> 2) * 256, w: 512, h: 256 }; shop(g, R, r.x, r.y, i); reg.shop.push(r); list.push(r); }
+    for (let i = 0; i < 16; i++) { const r = { x: (i % 4) * 512, y: (i >> 2) * 256, w: 512, h: 256 }; shopArt(g, R, r.x, r.y, i, SHOP[i], BOX[(i * 3) % BOX.length], FONT); r.deep = SHOPS[i][0]; r.mull = SHOPS[i][1]; reg.shop.push(r); list.push(r); }
     for (let i = 0; i < 4; i++) { const r = { x: i * 512, y: 1024, w: 512, h: 288 }; screen(g, R, r.x, r.y, r.w, r.h, i); reg.wide.push(r); list.push(r); }
     for (let i = 0; i < 6; i++) { const r = { x: i * 320, y: 1312, w: 320, h: 512 }; screen(g, R, r.x, r.y, r.w, r.h, i + 4); reg.tall.push(r); list.push(r); }
     flush(g, 2, list); }

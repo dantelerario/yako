@@ -87,7 +87,7 @@ export function buildCity({ facade, atlas, reg }) {
     if (D === DISTRICTS.kasumi || (b.tall && R.chance(0.6)) || (D === DISTRICTS.danchi && R.chance(0.45))) {
       const [x, z] = at(0, 0.06), c = D === DISTRICTS.kasumi ? 0xbfdcff : 0xffd9b0;
       bag.setKind(); bag.box(x, 0.4, z, nx ? 0.1 : W * 0.86, 4.2, nz ? 0.1 : W * 0.86, 0x223240, 0.02);
-      { const n = Math.max(1, Math.round(W / 9)), w = W * 0.86 / n; for (let k = 0; k < n; k++) { const [sx, sz] = at(-W * 0.43 + w * (k + 0.5), 0.13); addSign(sx, 0.2, sz, w, 4.5, 0.08, ang, reg.shop[13], D === DISTRICTS.kasumi ? 0.62 : 0.5, 4); } }
+      { const n = Math.max(1, Math.round(W / 9)), w = W * 0.86 / n; for (let k = 0; k < n; k++) { const [sx, sz] = at(-W * 0.43 + w * (k + 0.5), 0.13); addSign(sx, 0.2, sz, w, 4.5, 0.08, ang, reg.shop[13], D === DISTRICTS.kasumi ? 0.62 : 0.5, 4, reg.shop[13].deep, reg.shop[13].mull); } }
       for (let q = -W * 0.43; q <= W * 0.43; q += 2.4) { const [px, pz] = at(q, 0.16); bag.box(px, 0.15, pz, 0.22, 4.9, 0.22, 0x2a2f36); }
       const [px, pz] = at(0, 0.9); bag.box(px, 4.9, pz, nx ? 1.9 : W * 0.9, 0.28, nz ? 1.9 : W * 0.9, 0x343a42); bag.box(px, 4.84, pz, nx ? 1.5 : W * 0.86, 0.06, nz ? 1.5 : W * 0.86, c, 1.8, 0, 'nsewb');
       for (let q = -W / 2 + 3; q < W / 2; q += 6) { const [lx, lz] = at(q, 3); light(lx, lz, 9, hex(c), 0.24); }
@@ -96,7 +96,7 @@ export function buildCity({ facade, atlas, reg }) {
       for (let k = 0; k < n; k++) {
         const t = -W / 2 + w * (k + 0.5), closed = R.chance(rim ? 0.3 : 0.14), r = closed ? reg.shop[4] : reg.shop[(q => q === 4 || q === 13 ? 1 : q)(R.int(0, 15))];
         const [x, z] = at(t, 0.05), sh = Math.min(4, w * 0.52);
-        addSign(x, 0.15, z, w - 0.35, sh, 0.1, ang, r, closed ? 0.18 : 0.95, 4);
+        addSign(x, 0.15, z, w - 0.35, sh, 0.1, ang, r, closed ? 0.10 : 0.95, 4, r.deep, r.mull);
         if (!closed) { const [lx, lz] = at(t, 3.2); light(lx, lz, 9.5, glow(r, D.pal, 1), 0.42); }
         bag.setKind(); if (D === DISTRICTS.yuen) for (let q = 0; q < w - 0.4; q += 0.62) { const [bx2, bz2] = at(t - w / 2 + 0.3 + q, 0.2), c = [0xff4fa0, 0xffe24a, 0x3affe0][Math.round(q / 0.62) % 3]; bag.setKind(3, (q * 0.21) % 1); bag.box(bx2, sh + 0.28, bz2, 0.16, 0.16, 0.16, c, 5); bag.setKind(); }
         const cw = R.pick([0x8a1f24, 0x1f3a6a, 0x2b5a40, 0x6a5a2a, 0x3a3a40]);
@@ -164,7 +164,7 @@ export function buildCity({ facade, atlas, reg }) {
 
   function lantern(bag, x, y, z, s, c, e) {
     // carta tesa su sei lati, con cerchi scuri alle estremità
-    const S = 6, rg = [[0.42, 1.36, 0], [0.5, 1.2, 1], [1, 0.5, 1], [1, -0.5, 1], [0.5, -1.2, 1], [0.42, -1.36, 0]], on = bag.col(c, e), off = bag.col(0x141216); bag.setKind(3, R());
+    const S = 7, rg = [[0.42, 1.36, 0], [0.52, 1.2, 1], [0.9, 0.7, 1], [1.02, 0, 1], [0.9, -0.7, 1], [0.52, -1.2, 1], [0.42, -1.36, 0]], on = bag.col(c, e), off = bag.col(0x141216); bag.setKind(3, R(), 1);
     const b0 = bag.count; for (const [r, h, l] of rg) for (let k = 0; k < S; k++) { const a = k / S * 6.2832, sn = Math.sin(a), cs = Math.cos(a); bag.v(x + sn * r * s, y + h * s, z + cs * r * s, sn * 0.9, h * 0.3, cs * 0.9, l ? on : off); }
     for (let q = 0; q < rg.length - 1; q++) for (let k = 0; k < S; k++) { const a = b0 + q * S + k, n = b0 + q * S + (k + 1) % S; bag.i.push(a, a + S, n + S, a, n + S, n); } bag.setKind();
   }
@@ -408,13 +408,13 @@ function haloMesh(list) {
 
 // Coni di luce dei lampioni, visibili nella pioggia
 function coneMesh(list) {
-  const g = new THREE.InstancedBufferGeometry(), c = new THREE.CylinderGeometry(0.06, 1, 1, 18, 1, true); c.translate(0, -0.5, 0); g.index = c.index; g.setAttribute('position', c.attributes.position); g.setAttribute('normal', c.attributes.normal);
+  const g = new THREE.InstancedBufferGeometry(), c = new THREE.CylinderGeometry(0.06, 1, 1, 24, 1, true); c.translate(0, -0.5, 0); g.index = c.index; g.setAttribute('position', c.attributes.position); g.setAttribute('normal', c.attributes.normal);
   const a = new Float32Array(list.length * 4), b = new Float32Array(list.length * 4); list.forEach((h, i) => { a.set(h.slice(0, 4), i * 4); b.set(h.slice(4, 8), i * 4); });
   g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 4)); g.instanceCount = list.length;
   const m = mat({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vert: `attribute vec4 iA, iB; varying vec3 vP, vN, vC; varying float vY; void main(){ vP = position * vec3(iA.w, iB.x, iA.w) + iA.xyz; vN = normalize(vec3(normal.x, .0, normal.z)); vY = -position.y; vC = iB.yzw * (1. - .7 * uTop); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`,
     frag: `varying vec3 vP, vN, vC; varying float vY; void main(){ vec3 v = cameraPosition - vP; float d = length(v); vec3 V = normalize(vec3(v.x, 0., v.z)); float e = pow(abs(dot(V, normalize(vN))), 1.6);
-      float n = texture2D(uNoise, vec2(vP.x * .6 + vP.z * .6, vP.y * .06 + uTime * .9)).b; float a = e * pow(max(1. - vY, 0.), 1.7) * (.45 + 1.1 * smoothstep(.4,.7,n)) * exp(-d * .016) * smoothstep(1.5, 5., d); gl_FragColor = vec4(vC * a * .13, 1.); }` });
+      float n = texture2D(uNoise, gl_FragCoord.xy * vec2(.0021, .00016) * (12. + d) * .12 + vec2(0., uTime * .55)).b; float a = pow(e, 1.35) * (pow(max(1. - vY, 0.), 1.6) * 1.1 + .10 * (1. - vY)) * (.86 + .34 * smoothstep(.45,.75,n)) * exp(-d * .016) * smoothstep(1.5, 5., d); gl_FragColor = vec4(vC * a * .13, 1.); }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 6; o.layers.set(1); return o;
 }
 

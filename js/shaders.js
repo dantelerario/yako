@@ -138,8 +138,8 @@ export function signMaterial(atlas) {
     uniforms: { uSign: { value: atlas } },
     vert: /* glsl */`
       attribute vec4 iPos, iSize, iUV, iAnim; attribute vec2 iRot; // iPos.w seme, iSize.w intensita, iAnim: modo, passo, n, strato
-      varying vec2 vUv; varying vec3 vP, vN; varying float vFace; flat varying vec4 vA, vR; flat varying vec2 vI;
-      void main(){
+      varying vec2 vUv; varying vec3 vP, vN; varying float vFace; flat varying vec4 vA, vR, vW; flat varying vec2 vI;
+      void main(){ vW = vec4(iSize.xy, iRot);
         vec3 q = position * iSize.xyz, n = normal; vFace = abs(n.z);
         q = vec3(q.x * iRot.x + q.z * iRot.y, q.y, -q.x * iRot.y + q.z * iRot.x);
         n = vec3(n.x * iRot.x + n.z * iRot.y, n.y, -n.x * iRot.y + n.z * iRot.x);
@@ -148,7 +148,22 @@ export function signMaterial(atlas) {
       }`,
     frag: /* glsl */`
       uniform highp sampler2DArray uSign;
-      varying vec2 vUv; varying vec3 vP, vN; varying float vFace; flat varying vec4 vA, vR; flat varying vec2 vI;
+      varying vec2 vUv; varying vec3 vP, vN; varying float vFace; flat varying vec4 vA, vR, vW; flat varying vec2 vI;
+      float cap(vec2 p, vec2 c, vec2 h, float r){ vec2 q = abs(p - c) - h + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
+      vec3 inShop(vec2 u, float lod){ return pow(textureLod(uSign, vec3(vR.xy + clamp(u, .004, .996) * vR.zw, vA.w), lod).rgb, vec3(2.2)); }
+      // vetrina: stanza vera dietro il vetro, con pareti, pavimento lucido e gente che si muove
+      vec3 shopRoom(vec3 V, float dist, float sd){
+        vec3 X = vec3(vW.z, 0., -vW.w), rd = vec3(dot(-V, X), -V.y, dot(-V, -vN)); rd.z = max(rd.z, .10); float W = vW.x, H = vW.y, top = .79 * H, D = vA.y; vec2 dr = (texture2D(uNoise, vec2(vUv.x * W * .33, vUv.y * .10 + uTime * .035)).rg - .5) * .05 * smoothstep(26., 8., dist); vec3 o = vec3(vUv * vW.xy + dr, 0.);
+        vec3 t = vec3(((rd.x > 0. ? W : 0.) - o.x) / rd.x, ((rd.y > 0. ? top : 0.) - o.y) / rd.y, D / rd.z); float m = min(t.z, min(t.x, t.y)); vec3 q = o + rd * m, avg = inShop(vec2(.5,.45), 6.), c; float lod = clamp(log2(dist * .055), 0., 4.);
+        if (m == t.z) c = inShop(vec2(q.x / W, q.y / H), lod); else if (m == t.x) c = inShop(vec2(rd.x > 0. ? .94 - q.z / D * .10 : .06 + q.z / D * .10, q.y / H), lod + 1.5) * (.42 + .4 * q.z / D);
+        else if (rd.y > 0.) { float l = smoothstep(.36, .30, abs(fract(q.x / W * 4.) - .5)) * smoothstep(.12, .06, abs(fract(q.z / D * 2.) - .5)); c = avg * .55 + (avg + .35) * l * 1.6; }
+        else c = avg * .34 * (.8 + .4 * step(.5, fract(q.x * .8)) * step(.5, fract(q.z * .8))) + inShop(vec2(q.x / W, (D - q.z) * .5 / H), 3.) * .34;
+        c *= mix(1., .72 + .28 * q.z / D, .8);
+        if (dist < 90.) for (int i = 0; i < 3; i++) { float s = float(i), h = h11(sd * 91. + s * 7.3), h2 = h11(sd * 37. + s * 3.1 + 5.); if (h > .62) continue; float z = D * (.38 + .15 * s), tt = z / rd.z; if (tt > m) continue; vec2 p = o.xy + rd.xy * tt; float w = uTime * (.05 + .05 * h2) + h * 30., x = W * (.5 + .38 * sin(w)), dir = cos(w); p.x -= x; float mv = smoothstep(.25, .7, abs(dir)) * step(.45, h2), st = uTime * 5. + h * 9.; p.y -= (h2 - .5) * .14 + .02 * sin(uTime * .8 + h * 20.) - .1;
+          p.x += (p.y - .9) * .05 * sin(uTime * .7 + h * 12.); float leg = sin(st) * .16 * mv, b = min(min(length((p - vec2(0., 1.53)) * vec2(1.1, .95)) - .105, cap(p, vec2(0., 1.12), vec2(.185, .30), .13)), min(cap(p, vec2(.075 + leg * .5 * (.9 - p.y), .46), vec2(.075, .48), .06), cap(p, vec2(-.075 - leg * .5 * (.9 - p.y), .46), vec2(.075, .48), .06))); b = min(b, cap(p, vec2(.20 * sign(h2 - .5), 1.05), vec2(.05, .27), .05));
+          float aa = max(dist * .0016, .006), k = smoothstep(aa, -aa, b); vec3 cl = .62 * (p.y > 1.58 || p.y > 1.42 && abs(p.x) > .085 ? vec3(.02) : p.y > 1.42 ? vec3(.40,.25,.18) : p.y > .86 ? mix(vec3(.06,.08,.14), vec3(h, fract(h * 7.), fract(h * 13.)) * .5, .55) : vec3(.03,.032,.045)); c = mix(c, cl * (avg * 1.2 + .05) + avg * .16 * smoothstep(-.045, .0, b), k); }
+        // montanti e davanzale
+        float n = vA.z, fx = abs(fract(vUv.x * n + .5) - .5) * W / n, fa = max(dist * .0016, .004), fr = max(smoothstep(.045 + fa, .045 - fa, fx), smoothstep(.13 + fa, .13 - fa, vUv.y * H)); fr = max(fr, smoothstep(.05 + fa, .05 - fa, top - vUv.y * H)); return mix(c, vec3(.045,.048,.055) * lightAt(vP, vN) + avg * .03, fr); }
       void main(){
         vec3 col; float a = 1.;
         if (vFace > .5) {
@@ -174,7 +189,7 @@ export function signMaterial(atlas) {
           }
           if (vA.x > 3.5) { // vetrina: vetro bagnato e parallasse leggera
             vec3 V = normalize(cameraPosition - vP); vec3 Rr = reflect(-V, vN); float fr = .05 + .95 * pow(1. - max(dot(V, vN), 0.), 4.);
-            col = col * I + envAt(vP, Rr) * fr * .8;
+            float ds = length(cameraPosition - vP); if (vA.y > .1 && uv.y < .785) col = shopRoom(V, ds, sd); else if (vA.y < .1) col += col * lightAt(vP, vN) * 1.3; col = col * I + envAt(vP, Rr) * fr * .8;
           } else {
             vec3 al = col; col = col * I + al * lightAt(vP, vN) * .25;
           }
@@ -192,16 +207,16 @@ export function signMaterial(atlas) {
 export function propMaterial(extra = {}) {
   return mat({
     vert: /* glsl */`
-      attribute vec4 aCol, aKind; varying vec3 vP, vN, vC; varying float vE;
+      attribute vec4 aCol, aKind; varying vec3 vP, vN, vC; varying float vE, vPap;
       float sig(float axis, float ph, float lamp){
         float t = mod(uTime + ph * ${SIGNAL_CYCLE.toFixed(1)} + axis * ${(SIGNAL_CYCLE / 2).toFixed(1)}, ${SIGNAL_CYCLE.toFixed(1)});
         float s = t < 9.5 ? 0. : t < 11.5 ? 1. : 2.; return abs(s - lamp) < .5 ? 1. : .015; }
       void main(){
-        vP = (modelMatrix * vec4(position, 1.)).xyz; vN = normalize(mat3(modelMatrix) * normal); vC = pow(aCol.rgb, vec3(2.2)); vE = aCol.a * 8.;
+        vP = (modelMatrix * vec4(position, 1.)).xyz; vN = normalize(mat3(modelMatrix) * normal); vC = pow(aCol.rgb, vec3(2.2)); vE = aCol.a * 8.; vPap = 0.;
         float k = floor(aKind.x * 255. + .5), p = aKind.y;
         if (k == 1.) vE *= sig(floor(aKind.z * 255. + .5), p, floor(aKind.w * 255. + .5));   // semaforo
         else if (k == 2.) vE *= .3 + .7 * step(.5, fract(uTime * .5 + p));                    // lampeggio lento
-        else if (k == 3.) vE *= .8 + .2 * sin(uTime * 3. + p * 40.);                           // lanterna
+        else if (k == 3.) { vE *= .86 + .09 * sin(uTime * 3. + p * 40.) + .05 * sin(uTime * 11. + p * 90.); if (aKind.z > .002) { vPap = 1.; float a = uTime * 1.25 + p * 60.; vP += vec3(sin(a), 0., cos(a * .83)) * .055; } }   // lanterna di carta mossa dal vento
         else if (k == 5.) vE *= .22 + 1.1 * smoothstep(.0, .25, fract(uTime * 1.9 - p)) * smoothstep(.75, .4, fract(uTime * 1.9 - p));   // onda
         else if (k == 6.) vE *= step(p * 10. - .5, uCount) * step(0., uCount) ;  // semaforo di partenza
         else if (k == 7.) vE *= step(.5, fract(uTime * 1.1 + p));
@@ -209,12 +224,12 @@ export function propMaterial(extra = {}) {
         gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.);
       }`,
     frag: /* glsl */`
-      varying vec3 vP, vN, vC; varying float vE;
+      varying vec3 vP, vN, vC; varying float vE, vPap;
       void main(){
         if (vP.y > uCutH + 1.6 || dot(vec4(vP, 1.), uClip) < 0.) discard;
         vec3 N = normalize(vN) * (gl_FrontFacing ? 1. : -1.), V = normalize(cameraPosition - vP);
         float fr = .04 + .5 * pow(1. - max(dot(V, N), 0.), 4.);
-        vec3 col = vC * lightAt(vP, N) * 1.3 + envAt(vP, reflect(-V, N)) * fr * .5 + vC * vE;
+        vec3 col = vC * lightAt(vP, N) * 1.3 + envAt(vP, reflect(-V, N)) * fr * .5 + vC * vE * (vPap > .5 ? mix(1., (.30 + .95 * pow(abs(dot(N, V)), 1.3)) * (.86 + .14 * step(.22, fract(vP.y * 15.))), smoothstep(60., 14., length(cameraPosition - vP))) : 1.);
         gl_FragColor = vec4(fogIt(col, vP), 1.);
       }`, side: THREE.DoubleSide, ...extra
   });

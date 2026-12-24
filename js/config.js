@@ -99,9 +99,9 @@ export const DISTRICTS = {
 // Preimpostazioni grafiche
 export const QUALITY = {
   // sul telefono: meno riflessi e folla, pixel che si adattano da soli
-  mini:   { land: 210, far: 130, mir: 40, label: 'Minima',  scale: 1.0, msaa: 0, reflect: 0.2,  rain: 1300,  splash: 150,  cars: 20, people: 24,  bloom: 4, taps: 3, interior: 0, atlas: 0.5 },
-  phone:  { land: 280, far: 160, mir: 52, label: 'Leggera', scale: 1.3, msaa: 0, reflect: 0.26, rain: 2600,  splash: 280,  cars: 32, people: 52,  bloom: 5, taps: 3, interior: 0, atlas: 0.5 },
-  low:    { land: 300, far: 170, mir: 60, label: 'Bassa',  scale: 0.75, msaa: 0, reflect: 0.3, rain: 3500,  splash: 350,  cars: 40, people: 70,  bloom: 5, taps: 3, interior: 0, atlas: 0.5 },
-  medium: { land: 480, far: 250, mir: 90, label: 'Media',  scale: 1.0,  msaa: 2, reflect: 0.45, rain: 8000,  splash: 900,  cars: 58, people: 140, bloom: 6, taps: 5, interior: 1, atlas: 1 },
-  high:   { land: 660, far: 300, mir: 120, label: 'Alta',   scale: 1.5,  msaa: 4, reflect: 0.6, rain: 13000, splash: 1500, cars: 72, people: 200, bloom: 6, taps: 7, interior: 1, atlas: 1 }
+  mini:   { fly: 0, motes: 0, grass: 0, land: 210, far: 130, mir: 40, label: 'Minima',  scale: 1.0, msaa: 0, reflect: 0.2,  rain: 1300,  splash: 150,  cars: 20, people: 24,  bloom: 4, taps: 3, interior: 0, atlas: 0.5 },
+  phone:  { fly: 4, motes: 70, grass: 5, land: 280, far: 160, mir: 52, label: 'Leggera', scale: 1.3, msaa: 0, reflect: 0.26, rain: 2600,  splash: 280,  cars: 32, people: 52,  bloom: 5, taps: 3, interior: 0, atlas: 0.5 },
+  low:    { fly: 5, motes: 90, grass: 7, land: 300, far: 170, mir: 60, label: 'Bassa',  scale: 0.75, msaa: 0, reflect: 0.3, rain: 3500,  splash: 350,  cars: 40, people: 70,  bloom: 5, taps: 3, interior: 0, atlas: 0.5 },
+  medium: { fly: 9, motes: 200, grass: 16, land: 480, far: 250, mir: 90, label: 'Media',  scale: 1.0,  msaa: 2, reflect: 0.45, rain: 8000,  splash: 900,  cars: 58, people: 140, bloom: 6, taps: 5, interior: 1, atlas: 1 },
+  high:   { fly: 14, motes: 340, grass: 30, land: 660, far: 300, mir: 120, label: 'Alta',   scale: 1.5,  msaa: 4, reflect: 0.6, rain: 13000, splash: 1500, cars: 72, people: 200, bloom: 6, taps: 7, interior: 1, atlas: 1 }
 };
