@@ -17,6 +17,7 @@ Uso, dalla radice del repo:
   python3 tools/prova.py pad         gamepad e frecce nei menu, Start apre e chiude la pausa
   python3 tools/prova.py telefono    sovrapposizioni fra tasti e scritte su tre schermi
   python3 tools/prova.py online      tre giocatori in una stanza vera, su un server PeerJS locale
+  python3 tools/prova.py musica      nodi audio vivi dopo 5 minuti di Cronometro in montagna, scelta dei brani (MINUTI=1 accorcia)
 Con __YAKO_TEST il ciclo di disegno è fermo: si avanza con YAKO.step(dt) e si disegna con YAKO.draw(dt).
 All'inizio di una scena la camera fa una carrellata: prima di una foto servono snap = true e tr = null.
 Il giocatore non è racers[0] (parte in fondo): si cerca con r.v === YAKO.player.
@@ -207,6 +208,23 @@ def online(b, u):
         print('errori', [e for g in s.g for e in g.errori][:5])
     finally: s.chiudi()
 
+# ---- musica: nodi audio vivi (creati e non ancora staccati), scelta dei brani, reazioni alla gara
+CONTA = """{const P=BaseAudioContext.prototype;self.__vivi=0;for(const k of Object.getOwnPropertyNames(P))if(/^create(Gain|Osc|Biquad|BufferSource|Stereo|Delay|Conv|Wave|Dyn|Const)/.test(k)){
+const f=P[k];P[k]=function(...a){const n=f.apply(this,a);n.__v=1;self.__vivi++;return n}}const d=AudioNode.prototype.disconnect;AudioNode.prototype.disconnect=function(...a){if(!a.length&&this.__v){this.__v=0;self.__vivi--}return d.apply(this,a)}}"""
+def musica(b, u, minuti=float(os.environ.get('MINUTI', 5))):
+    g = pagina(b, u, 320, 180, script=CONTA); g.evaluate('()=>{delete YAKO.sound.init;YAKO.api.audio()}'); g.evaluate(CORRI)
+    corsa = "([t,m])=>{YAKO.G.champ=null;YAKO.startRace({mode:m,track:t,rev:false,laps:m==='gara'?3:0,diff:'media',num:6,split:false,seed:0})}"
+    print('scelta dei brani'); visti = []
+    for t in ('denki', 'torii', 'tengu', 'yuki', 'tengu', 'jigoku', 'ryu', 'jigoku', 'denki', 'anello'):
+        g.evaluate(corsa, [t, 'gara']); time.sleep(1.2); s = g.evaluate('()=>[YAKO.sound.stationName()[1],YAKO.sound.music.sec]'); print('  ', t, s); visti.append(s[0])
+    print('ripetuti di fila', sum(a == b_ for a, b_ in zip(visti, visti[1:])))
+    g.evaluate(corsa, ['tengu', 'cronometro']); time.sleep(2); t0 = time.time(); a0 = g.evaluate('YAKO.sound.ctx.currentTime'); top = 0
+    while time.time() - t0 < minuti * 60:
+        time.sleep(5); n, st, now, nome, live = g.evaluate('()=>[self.__vivi,YAKO.sound.ctx.state,YAKO.sound.ctx.currentTime,YAKO.sound.stationName()[1],YAKO.sound.lite]'); top = max(top, n); q = int((time.time() - t0) / 5)
+        if q % 6 == 0: print(f'   {time.time() - t0:4.0f} s  nodi vivi {n}  massimo {top}  audio {st} {100 * (now - a0) / (time.time() - t0):.0f}% del tempo vero  {nome}  alleggerita {live}  gara {g.evaluate("YAKO.G.state")} {g.evaluate("YAKO.G.over")}')
+        if g.evaluate('YAKO.G.over'): g.evaluate(corsa, ['tengu', 'cronometro'])
+    print('nodi vivi al massimo', top, '(devono restare sotto 450)  errori', g.errori)
+
 def telefono(b, u):
     os.makedirs(FOTO, exist_ok=True); g = pagina(b, u, 844, 390, has_touch=True, is_mobile=True, device_scale_factor=2); g.evaluate("()=>{YAKO.save.set.steer='leva';YAKO.save.tips.pads=9}")
     for w, h in ((844, 390), (667, 375), (390, 844)):
@@ -216,6 +234,6 @@ def telefono(b, u):
             print(w, h, k, g.evaluate('''()=>{const R=[...document.querySelectorAll('#touch button,#touch .leva,#hud .box,#hud>*')].filter(e=>e.offsetParent!==null&&getComputedStyle(e).opacity>0.05&&(e.textContent.trim()||e.tagName==='CANVAS')&&e.getBoundingClientRect().width>4).map(e=>[e.id||e.className||e.dataset.press,e.getBoundingClientRect(),e]),o=[];for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){if(R[i][2].contains(R[j][2])||R[j][2].contains(R[i][2]))continue;const a=R[i][1],c=R[j][1],w=Math.min(a.right,c.right)-Math.max(a.left,c.left),h=Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top);if(w>6&&h>6)o.push([R[i][0],R[j][0],Math.round(w),Math.round(h)])}return o}'''))
 
 if __name__ == '__main__':
-    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono, online)}
+    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono, online, musica)}
     if len(sys.argv) < 2 or sys.argv[1] not in P: sys.exit(__doc__)
     with sync_playwright() as p: b = p.chromium.launch(executable_path=CHROME, args=ARGS); P[sys.argv[1]](b, servi()); b.close()

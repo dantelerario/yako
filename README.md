@@ -38,7 +38,7 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 - **Auto solide**: gli urti sono controllati 120 volte al secondo fra tutte le auto, e il traffico agli incroci si dà la precedenza
 - **Guida** con aiuti regolabili, aderenza calcolata per asse, trasferimento di carico, sospensioni, trazione anteriore, posteriore o integrale
 - **Fatto anche per il telefono**: comandi per i pollici, schermo intero, installabile sulla schermata Home e giocabile senza rete
-- Radio con cinque brani synth originali
+- Otto brani synth originali fra radio e gare: quelli da corsa cambiano con la pista e reagiscono a turbo, ultimo giro, ultimo posto e polizia
 
 ## Giocare online
 
@@ -135,6 +135,7 @@ npx serve .
 | `js/shops.js`, `js/grass.js`, `js/motes.js`, `js/flyers.js` | interni delle vetrine, erba, petali e neve, traffico in volo |
 | `js/textures.js`, `js/shaders.js`, `js/ground.js`, `js/sky.js`, `js/post.js`, `js/fx.js` | texture, luce neon, asfalto bagnato, pioggia, bloom, effetti |
 | `js/traffic.js`, `js/people.js`, `js/missions.js` | traffico, passanti, consegne |
-| `js/music.js`, `js/sound.js` | radio ed effetti sonori con Web Audio |
+| `js/songs.js`, `js/music.js` | gli otto brani scritti nota per nota; il sintetizzatore che li suona e reagisce alla gara |
+| `js/score.js`, `js/sound.js` | quale brano in quale gara e che cosa lo cambia; radio ed effetti sonori con Web Audio |
 
 Città, mezzi, texture, musica ed effetti sonori sono generati dal codice. Usa [Three.js](https://threejs.org) e [PeerJS](https://peerjs.com) (licenza MIT) da jsDelivr e caratteri di Google Fonts.

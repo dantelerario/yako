@@ -6,9 +6,9 @@ import { leaveDen } from './den.js';
 import { closePhoto, stopReplay } from './film.js';
 import { yen } from './hud.js';
 import { save, store } from './save.js';
+import { restoreSong } from './score.js';
 import { U } from './shaders.js';
 import { SHOTS } from './shots.js';
-import { TRACKS as SONGS } from './sound.js';
 import {
   $,
   G,
@@ -241,13 +241,6 @@ export function quit(to = 'home') {
   store();
 }
 export const toLobby = () => quit('lobby');
-export function restoreSong() {
-  if (my.songBack !== null) {
-    const s = my.songBack;
-    my.songBack = null;
-    if (SONGS[sound.station]?.race) sound.tune(s, true);
-  }
-}
 export function pause(on) {
   if (G.replay || G.photo || G.den) {
     if (!on && G.den) leaveDen();

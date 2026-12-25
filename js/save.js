@@ -2,6 +2,7 @@
 
 import { cleanSkin } from './livery.js';
 import { cleanName } from './net.js';
+import { TRACKS as SONGS } from './songs.js';
 import { G, calm, coarse, player } from './state.js';
 import { TRACKS } from './tracks.js';
 import { cleanSig } from './tuning.js';
@@ -67,6 +68,8 @@ export const save = {
     lens: true,
     shake: !calm,
     station: 0,
+    songs: SONGS.length,
+    song: '',
     viewRace: 4,
     viewCity: 0,
     top: 'gira',
@@ -120,6 +123,9 @@ export const merge = d => {
     if (d[k] && typeof d[k] === 'object') Object.assign(save[k], d[k]);
   if (d.set && d.set.aid === undefined && [0, 0.3].includes(d.set.help)) save.set.aid = d.set.help;
   delete save.set.help;
+  // la radio spenta è la stazione dopo l'ultima: se i brani sono aumentati, chi la teneva spenta la ritrova spenta
+  if (d.set && save.set.station >= (d.set.songs || 5)) save.set.station = SONGS.length;
+  save.set.songs = SONGS.length;
   if (Array.isArray(d.zones)) save.zones = d.zones;
   for (const k of ['trophies', 'daruma', 'skinOwn', 'covi']) if (Array.isArray(d[k])) save[k] = [...new Set(d[k])];
   for (const k of ['daily', 'weekly']) if (d[k]?.key) save[k] = d[k];

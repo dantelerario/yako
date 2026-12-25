@@ -16,7 +16,7 @@ import { knocked, raceKit } from './events.js';
 import { closePhoto, coverSpot, film, filmCam, openPhoto, photo, playReplay, stopReplay } from './film.js';
 import { aside, lapLink, nextRace, openDare, startCup } from './finale.js';
 import { Fleet, Ghost } from './fleet.js';
-import { audio, earn, fail, goBack, hitFx, pause, quit, resize, restoreSong, setTouch, subtitle } from './flow.js';
+import { audio, earn, fail, goBack, hitFx, pause, quit, resize, setTouch, subtitle } from './flow.js';
 import { Flyers } from './flyers.js';
 import { Beacon, Spray, buildSteam } from './fx.js';
 import { startLesson, startRace } from './grid.js';
@@ -39,13 +39,14 @@ import { draw, emitSpray } from './render.js';
 import { Clip, give } from './replay.js';
 import { Gates, spots } from './roam.js';
 import { COST, CUPS, NEONS, PAINTS, merge, profile, save, sigOf, store } from './save.js';
+import { keepSong, mood, restoreSong } from './score.js';
 import { Screens } from './screens.js';
 import { U } from './shaders.js';
 import { Shell } from './shell.js';
 import { SHOTS } from './shots.js';
 import { listen } from './signals.js';
 import * as Sky from './sky.js';
-import { TRACKS as SONGS } from './sound.js';
+import { TRACKS as SONGS } from './songs.js';
 import {
   $,
   G,
@@ -395,7 +396,7 @@ const autoQ = () => (coarse ? 'phone' : G.weak ? 'low' : 'medium');
 function radio() {
   sound.tune(sound.station + 1);
   save.set.station = sound.station;
-  my.songBack = null;
+  keepSong();
   const s = sound.stationName();
   return s[0] === '--.-' ? 'Radio spenta' : `FM ${s[0]}  ${s[1]}`;
 }
@@ -785,6 +786,7 @@ function sim(dt) {
     !net.on && my.views.length < 2 && !G.paused && !G.replay && !tape.run && (G.state === 'city' || G.state === 'race') && !G.bust
   );
   sound.slow(reflex.k);
+  mood(real);
   if (G.replay) {
     film(real);
   }

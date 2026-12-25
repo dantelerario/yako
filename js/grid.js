@@ -13,7 +13,7 @@ import { cleanName } from './net.js';
 import { BOSSES, Race, clock, rivals } from './race.js';
 import { NEONS, PAINTS, ghostKey, profile, save, sigOf } from './save.js';
 import { lesson } from './school.js';
-import { TRACKS as SONGS } from './sound.js';
+import { raceSong } from './score.js';
 import { $, G, my, net, p2, player, ram, replay, school, sound, tape, weather } from './state.js';
 import { splash1 } from './town.js';
 import { getTrack } from './tracks.js';
@@ -213,13 +213,7 @@ export function startRace(c) {
         /* nessun fantasma salvato */
       }
     }
-    if (save.set.fast && sound.station < SONGS.length && !SONGS[sound.station]?.race) {
-      my.songBack = sound.station;
-      sound.tune(
-        SONGS.findIndex(s => s.race),
-        true
-      );
-    }
+    raceSong(c.track);
     my.hud.say(
       c.lesson ? c.lesson.name : T.d.name,
       {
