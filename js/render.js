@@ -1,5 +1,6 @@
 // Un fotogramma: auto da mostrare, schizzi, camere, riflessi, quadro.
 
+import { dazed } from './driver.js';
 import { CUT, HIGH, blend, entrance } from './cameras.js';
 import { DISTRICTS, clamp, damp, hex, lerp } from './config.js';
 import { bustCam, parked, wail } from './cops.js';
@@ -51,7 +52,7 @@ const squad = () => {
 };
 const drivers = () =>
   G.state === 'race'
-    ? G.race.racers.filter(r => !r.out).map(r => ({ v: r.v, paint: r.paint, ...tint(r.sig, r.neon), skin: r.skin, flicker: r.ghostT > 0, r }))
+    ? G.race.racers.filter(r => !r.out).map(r => ({ v: r.v, paint: r.paint, ...tint(r.sig, r.neon), skin: r.skin, flicker: r.ghostT > 0 || dazed(r), r }))
     : G.state === 'city'
       ? [
           {

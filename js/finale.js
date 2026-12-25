@@ -1,5 +1,6 @@
 // Fine gara: manche, premi, carriera, sfide via link, gara successiva.
 
+import { RANK } from './driver.js';
 import { link as dareLink } from './dare.js';
 import { quit, toLobby } from './flow.js';
 import { startRace } from './grid.js';
@@ -60,9 +61,9 @@ function endLeg() {
     win = ko ? m > 0 : tot > 0;
   if (ko) how = m > 0 ? `${name} non si vede più negli specchietti.` : `${name} è sparito dietro i tornanti.`;
   else how += ` In totale ${tot >= 0 ? '+' : '−'}${Math.abs(tot)} metri.`;
-  const lv = { facile: 1, media: 2, difficile: 3 }[c.diff || 'media'],
+  const lv = RANK[c.diff || 'media'],
     first = win && (save.touge[c.track] || 0) < lv,
-    prize = win ? Math.round((1300 * [0, 0.7, 1, 1.5][lv] * (0.8 + T.d.stars * 0.25) * (first ? 2 : 1)) / 10) * 10 : 150;
+    prize = win ? Math.round((1300 * { 1: 0.7, 2: 1, 2.5: 1.25, 3: 1.5 }[lv] * (0.8 + T.d.stars * 0.25) * (first ? 2 : 1)) / 10) * 10 : 150;
   if (first) save.touge[c.track] = lv;
   save.yen += prize;
   my.hud.money(save.yen);
@@ -90,7 +91,7 @@ export function finishRace(rows) {
     T = getTrack(c.track, c.rev),
     me = rows.find(r => r.id === (net.on ? net.me : 'me')),
     pos = me?.pos || rows.length,
-    f = { facile: 0.7, media: 1, difficile: 1.45 }[c.diff || 'media'] * (0.7 + T.d.stars * 0.3) * (T.land ? 1.6 : 1);
+    f = { facile: 0.7, media: 1, dura: 1.22, difficile: 1.45 }[c.diff || 'media'] * (0.7 + T.d.stars * 0.3) * (T.land ? 1.6 : 1);
   const solo = rows.length < 2,
     prize = solo
       ? 0

@@ -17,7 +17,7 @@ export const toast = (w, t, k) => {
 const near1 = (x, z) => Math.min(...my.views.map(w => (w.v ? Math.hypot(w.v.pos.x - x, w.v.pos.z - z) : 1e9)));
 export function onTrap(p, by, t) {
   replay.trap(p.n, t);
-  if (by) ram.trap = { r: by, t };
+  if (by) ram.trap = { r: by, t, s: p.s };
   const D = TRAPS[p.kind],
     mine = by && isMine(by),
     d = near1(p.x, p.z);

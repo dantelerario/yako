@@ -4,7 +4,7 @@
 import { clamp } from './config.js';
 import { gift } from './fame.js';
 
-export const FURY = { time: 120, hp: 100, lives: 3, goals: { facile: [9, 6, 3], media: [12, 8, 5], difficile: [15, 11, 7] } };
+export const FURY = { time: 120, hp: 100, lives: 3, goals: { facile: [9, 6, 3], media: [12, 8, 5], dura: [13, 9, 6], difficile: [15, 11, 7] } };
 export const furyMedal = (kos, diff) => ['oro', 'argento', 'bronzo'][FURY.goals[diff || 'media'].findIndex(g => kos >= g)] || null;
 const SPIN = 2.5;
 
@@ -19,6 +19,7 @@ export class Ram {
     this.race = ['gara', 'campionato', 'inseguimento', 'furia', 'streetx'].includes(race.mode) || race.o.lesson?.k === 'ko' ? race : null;
     this.mine = mine;
     this.k = gift.pugno(save);
+    this.trap = null; // quella dell'altra gara non deve colpire in questa
     this.fury = race.mode === 'furia';
     for (const r of race.racers) {
       r.ko = 0;
@@ -70,7 +71,9 @@ export class Ram {
     if (r.isAI) {
       if (by && R.time - by.t < 1.5 && by.pw > 2.4 && k > (this.fury ? 5 : 6.2)) return this.out(r, by.r, kind === 'wall' ? 'muro' : 'ostacolo');
       const T = this.trap;
-      if (!T || R.time - T.t > 3.2 || !['mover', 'boom', 'lava'].includes(kind) || k <= 3) return;
+      // solo chi sta davvero sotto la trappola: treni e massi di passaggio non contano
+      if (!T || R.time - T.t > 3.2 || Math.abs(R.track.main.closedDelta(T.s, r.s)) > 45 || !['mover', 'boom', 'lava'].includes(kind) || k <= 3)
+        return;
       if (T.r === r) return this.out(r, null, 'trappola'); // nella propria trappola: resta fuori, ma il punto non è di nessuno
       if (this.live(T.r)) return this.out(r, T.r, 'trappola');
     } else if (this.fury && this.mine(r) && k > 3) this.hurt(r, (k - 2.4) * 1.9, null);

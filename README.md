@@ -114,6 +114,7 @@ npx serve .
 | `js/tracks.js`, `js/trackview.js` | tracciati, traiettoria ideale, allestimento e ostacoli delle piste |
 | `js/world.js`, `js/ribbon.js`, `js/land.js` | terreno e strade fuori città, geometria dei tracciati, paesaggi |
 | `js/race.js` | griglia, giri, posizioni, avversari, regole di ogni modalità |
+| `js/driver.js` | chi guida le altre auto: i quattro livelli, il carattere di ogni rivale, traiettoria, sorpassi, trappole |
 | `js/traps.js`, `js/trapview.js` | trappole e imprevisti: movimento e aspetto |
 | `js/roam.js` | rivali e tratti cronometrati del mondo libero |
 | `js/fame.js`, `js/diary.js`, `js/school.js` | fama, livelli, talenti, trofei, sfide, carriera, scuola guida |

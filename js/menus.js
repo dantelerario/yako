@@ -10,6 +10,7 @@ import { gift } from './fame.js';
 import { furyMedal } from './ram.js';
 import { PARTS, KEYS, cleanSig, level, withPart, grade, COVERS } from './tuning.js';
 import { copyText } from './diag.js';
+import { LEVEL, LEVELS, RANK } from './driver.js';
 
 const $ = id => document.getElementById(id),
   css = c => '#' + (c >>> 0).toString(16).padStart(6, '0'),
@@ -29,7 +30,7 @@ const SCR = ['carriera', 'profilo', 'atlas', 'home', 'pick', 'race', 'town', 'on
       'Uno contro uno col padrone del passo, in due manche a parti invertite. Vince chi guadagna più strada; a 130 metri di distacco finisce subito.'
   };
 const DRIVE = { p: 'trazione posteriore', d: 'trazione anteriore', a: 'trazione integrale' },
-  LV = ['', 'tranquilli', 'svegli', 'spietati'],
+  LV = Object.fromEntries(LEVELS.map(k => [RANK[k], LEVEL[k].toLowerCase()])),
   pt = n => Math.round(n).toLocaleString('it-IT', { useGrouping: 'always' });
 const UPS = {
   engine: ['Motore', 'Più spinta e velocità massima'],

@@ -6,7 +6,9 @@ Preparazione, una volta sola, dentro tools/ (node_modules non va nel repo):
 Uso, dalla radice del repo:
   python3 tools/prova.py avvio       parte, memoria di picco, errori
   python3 tools/prova.py modi        tutte le modalità e i lavori in città, errori e una foto ciascuno
-  python3 tools/prova.py difficolta  come si piazza lo stesso pilota medio ai tre livelli (4 semi, 16 piste, 10-15 minuti)
+  python3 tools/prova.py difficolta  come si piazza lo stesso pilota medio ai quattro livelli (4 semi, 16 piste, 15-20 minuti)
+  (SEMI=2 davanti al comando dimezza le gare di difficolta)
+  python3 tools/prova.py stile       il carattere di ogni rivale, misurato in gara
   python3 tools/prova.py auto        giro migliore di ogni mezzo su 6 piste
   python3 tools/prova.py fuori       chi butta fuori chi, rallentamenti non dovuti, ingorghi
   python3 tools/prova.py memoria     24 gare di fila: le geometrie non devono crescere
@@ -50,7 +52,7 @@ def pagina(b, url, w=640, h=360, prova=True, script='', **kw):
 PISTE = "()=>YAKO.api.CUPS.find(c=>c.id==='notte').tracks"
 # una gara intera col giocatore guidato dal computer a bravura fissa ('media'): cambia solo il livello dei rivali
 GARA = '''async([t,diff,seed,num,veh,traps])=>{const Y=YAKO;Y.save.car=veh;if(!Y.save.own.includes(veh))Y.save.own.push(veh);Y.startRace({mode:'gara',track:t,rev:false,laps:0,diff,num,split:false,seed,traps});await new Promise(r=>setTimeout(r,40));
-const R=Y.G.race,me=R.racers.find(r=>r.v===Y.player),d=R.o.diff;if(num>1)R.o.diff='media';me.ai=R.brain(me,me.k);R.o.diff=d;me.kind='ai';let cadute=0,mie=0,altrui=0,soli=0,finti=0,ingorgo=0,n=0,att=[];
+const R=Y.G.race,me=R.racers.find(r=>r.v===Y.player),d=R.o.diff;if(num>1)R.o.diff='prova';me.ai=R.brain(me,me.k);R.o.diff=d;me.kind='ai';let cadute=0,mie=0,altrui=0,soli=0,finti=0,ingorgo=0,n=0,att=[];
 const f=R.cb.fall;R.cb.fall=r=>{cadute++;f(r)};const o=Y.ram.cb.out;Y.ram.cb.out=(r,by,h)=>{if(by===me)mie++;else{if(by)altrui++;else soli++;att.push([n,Y.reflex.cut,Y.reflex.on])}o(r,by,h);if(by!==me&&!Y.reflex.on&&Y.reflex.cut>att[att.length-1][1])finti++};
 while(!Y.G.over&&n<54000){Y.step(1/60);n++;if(R.time>6&&n%6===0){const S=R.racers.filter(r=>!r.out&&Math.abs(r.v.speed)<5);if(S.some(a=>S.filter(b=>Math.hypot(a.v.pos.x-b.v.pos.x,a.v.pos.z-b.v.pos.z)<18).length>=4))ingorgo+=0.1}}
 Y.ram.cb.out=o;return {t,diff,pos:me.pos,giro:me.best,cadute,mie,altrui,soli,finti,ingorgo:+ingorgo.toFixed(1)}}'''
@@ -69,12 +71,54 @@ def modi(b, u):
     for j in ('consegne', 'taxi', 'pattuglia', 'libera'):
         g.evaluate('j=>YAKO.startCity(j)', j); time.sleep(.3); g.evaluate('()=>{for(let i=0;i<600;i++)YAKO.step(1/60)}'); g.evaluate(fermo); time.sleep(.6); g.screenshot(path=f'{FOTO}/{j}.png'); print(j, g.evaluate('YAKO.G.state'), g.errori)
 
-def difficolta(b, u, semi=4, piste=None):
-    g = pagina(b, u); L3 = ('facile', 'media', 'difficile'); W = []
+def difficolta(b, u, semi=int(os.environ.get('SEMI', 4)), piste=None):
+    g = pagina(b, u); L3 = ('facile', 'media', 'dura', 'difficile'); W = []
     for t in piste or g.evaluate(PISTE):
         L = [g.evaluate(GARA, [t, d, s, 6, 'kuroi', True]) for d in L3 for s in range(1, semi + 1)]; W += L
         print(f'{t:10s} cadute per gara', [round(st.mean(r['cadute'] for r in L if r['diff'] == d), 1) for d in L3], flush=True)
     for d in L3: L = [r for r in W if r['diff'] == d]; print(f"{d:10s} gare {len(L)}  vittorie {sum(r['pos'] == 1 for r in L)}  posto medio {st.mean(r['pos'] for r in L):.2f}  cadute per gara {st.mean(r['cadute'] for r in L):.1f}")
+
+def stile(b, u):
+    """Un numero per ogni tratto di carattere, misurato in gara: chi guida in modo riconoscibile deve staccarsi dalla media."""
+    J = '''async([t,seed])=>{const Y=YAKO;Y.save.car='kuroi';Y.startRace({mode:'gara',track:t,rev:false,laps:0,diff:'dura',num:8,split:false,seed,traps:true});await new Promise(r=>setTimeout(r,40));
+const R=Y.G.race,T=R.track,M=T.main,me=R.racers.find(r=>r.v===Y.player),d=R.o.diff;R.o.diff='prova';me.ai=R.brain(me,me.k);R.o.diff=d;me.kind='ai';const S={};let n=0;
+const g=r=>S[r.name]??={n:0,curva:[0,0],dritto:[0,0],stretto:[0,0],ponte:[0,0],spinte:0,trappole:0,sorpassi:0,porta:[0,0],deriva:0,scia:[0,0],turbo:0,giriTurbo:0,sbanda:[0,0],pos:0};
+const sp=R.spring.bind(R);R.spring=r=>{g(r).trappole++;return sp(r)};let ord=null;const bu=R.cb.bump;R.cb.bump=(a,c,k)=>{if(R.time>20){const w=(M.closedDelta(a.s,c.s)<0?a:c);if(n-(w.lb||-99)>30)g(w).spinte++;w.lb=n}bu(a,c,k)};
+while(!Y.G.over&&n<30000){Y.step(1/60);n++;if(n%6||R.time<20)continue;const L=R.racers.filter(r=>!r.out&&!r.finish&&r.v.W);
+for(const r of L){const s=g(r),W=r.v.W,i=W.i,k=T.kap[i],v=r.v.speed;s.n++;if(r.ko>0||W.cut)continue;if(k>.016){s.curva[0]+=v;s.curva[1]++}if(k<.003){s.dritto[0]+=v;s.dritto[1]++}if(M.w[i]<4.6){s.stretto[0]+=v;s.stretto[1]++}if(M.br[i]){s.ponte[0]+=v;s.ponte[1]++}
+const a=Math.abs(Math.atan2(r.v.vel.x*Math.cos(r.v.yaw)-r.v.vel.z*Math.sin(r.v.yaw),Math.max(4,v)));if(a>.22&&v>9)s.deriva++;const off=W.d-T.off[i];if(k<.01){s.sbanda[0]+=Math.abs(off-(r.pd??off));s.sbanda[1]++}r.pd=off;
+if(r.v.boosting){s.turbo++;if(!r.pb)s.giriTurbo++}r.pb=r.v.boosting;
+for(const o of L){if(o===r)continue;const e=M.closedDelta(o.s,r.s),l=o.v.W.d-W.d;if(e>6&&e<34){s.scia[1]++;if(Math.abs(l)<1.3)s.scia[0]++}if(e<-5&&e>-26&&k<.012){s.porta[1]++;if(Math.abs(l)<1.2)s.porta[0]++}}}
+const now=L.slice().sort((a,b)=>b.prog-a.prog).map(r=>r.name);if(ord)for(const r of L){const a=ord.indexOf(r.name),b=now.indexOf(r.name);if(a>=0&&b>=0&&b<a)g(r).sorpassi+=a-b}ord=now}
+for(const r of R.racers)g(r).pos=r.pos;return S}'''
+    g = pagina(b, u, 320, 180); A = {}
+    # da soli in pista, tutti con la stessa auto: qui si vede solo la mano di chi guida
+    SOLO = '''async([t,name])=>{const Y=YAKO;Y.save.car='kuroi';Y.startRace({mode:'gara',track:t,rev:false,laps:0,diff:'dura',num:1,split:false,seed:5,traps:false});await new Promise(r=>setTimeout(r,40));const R=Y.G.race,T=R.track,M=T.main,me=R.racers[0];me.name=name;me.ai=R.brain(me,0);me.name='Tu';me.kind='ai';
+const s={curva:[0,0],dritto:[0,0],stretto:[0,0],ponte:[0,0],deriva:[0,0],frena:[0,0],turbo:[0,0]};let n=0,pb=0;const q=(k,v)=>{s[k][0]+=v;s[k][1]++};while(!Y.G.over&&n<30000){Y.step(1/60);n++;const W=me.v.W;if(n%6||R.time<6||!W)continue;const i=W.i,k=T.kap[i],v=me.v.speed;if(k>.016)q('curva',v);if(k<.003)q('dritto',v);if(M.w[i]<5)q('stretto',v);if(M.br[i])q('ponte',v);
+const a=Math.abs(Math.atan2(me.v.vel.x*Math.cos(me.v.yaw)-me.v.vel.z*Math.sin(me.v.yaw),Math.max(4,v)));q('deriva',a>.22&&v>9?100:0);if(me.v.boosting){s.turbo[0]+=.1;if(!pb)s.turbo[1]++}pb=me.v.boosting}return {s,giro:me.best}}'''
+    N = ['Tu', 'Goro', 'Akane', 'Mika', 'Ryo', 'Signora Kato', 'Ispettore Oba', 'Nadia', 'Sora', 'Tetsuo K.', 'Hana', 'Jiro']; B = {n: {} for n in N}
+    for t in ('denki', 'lanterne', 'tengu', 'ryu', 'yuki'):
+        L = {n: g.evaluate(SOLO, [t, n]) for n in N}
+        for n in N:
+            for k, (x, y) in L[n]['s'].items():
+                if y > 3: B[n].setdefault(k, []).append(100 * (x / y / st.mean(L[z]['s'][k][0] / max(1, L[z]['s'][k][1]) for z in N) - 1) if k in ('curva', 'dritto', 'stretto', 'ponte') else x / y)
+            B[n].setdefault('giro', []).append(100 * (L[n]['giro'] / st.mean(L[z]['giro'] for z in N) - 1))
+    H = ['curva', 'dritto', 'stretto', 'ponte', 'deriva', 'turbo', 'giro']; print('da soli, % sulla media di tutti; deriva % del tempo, turbo secondi di fila'); print(' ' * 14 + ''.join(f'{k:>9s}' for k in H))
+    for n in N: print(f'{n:14s}' + ''.join(f"{st.mean(B[n].get(k, [0])):9.1f}" for k in H))
+    for t in ('denki', 'torii', 'edo', 'lanterne', 'tengu', 'yuki', 'ryu', 'anello'):
+        for s in (1, 2, 3):
+            S = g.evaluate(J, [t, s]); m = lambda k: st.mean([q[k][0] / q[k][1] for q in S.values() if q[k][1] > 5] or [1])
+            for n, q in S.items():
+                a = A.setdefault(n, {}); add = lambda k, x: a.setdefault(k, []).append(x)
+                for k in ('curva', 'dritto', 'stretto', 'ponte', 'sbanda'):
+                    if q[k][1] > 5: add(k, 100 * (q[k][0] / q[k][1] / m(k) - 1))
+                for k in ('porta', 'scia'):
+                    if q[k][1] > 20: add(k, 100 * q[k][0] / q[k][1])
+                add('spinte', 600 * q['spinte'] / max(1, q['n'])); add('deriva', 100 * q['deriva'] / max(1, q['n']))
+                add('trappole', q['trappole']); add('sorpassi', q['sorpassi']); add('turbo s', q['turbo'] / 10 / max(1, q['giriTurbo'])); add('posto', q['pos'])
+    K = ['curva', 'dritto', 'stretto', 'ponte', 'sbanda', 'spinte', 'porta', 'deriva', 'scia', 'trappole', 'sorpassi', 'turbo s', 'posto']
+    print('primi cinque: % sulla media della gara; spinte al minuto; porta: % del tempo davanti a chi lo segue; deriva: % del tempo; scia: % del tempo dietro a chi ha davanti'); print(' ' * 14 + ''.join(f'{k:>9s}' for k in K))
+    for n in sorted(A): print(f'{n:14s}' + ''.join(f"{st.mean(A[n].get(k, [0])):9.1f}" for k in K), len(A[n]['posto']))
 
 def auto(b, u):
     g = pagina(b, u); V = ['kuroi', 'mame', 'taxi', 'tofu', 'kaze', 'kappa', 'yatai', 'oni', 'raijin', 'bus', 'kage', 'zero']; S = {v: [] for v in V}
@@ -85,7 +129,7 @@ def auto(b, u):
 
 def fuori(b, u, semi=2):
     g = pagina(b, u); W = [g.evaluate(GARA, [t, 'media', s, n, 'kuroi', True]) for t in ('denki', 'torii', 'kasumi', 'molo', 'luna', 'lanterne', 'fabbrica', 'tengu', 'jigoku') for n in (6, 8) for s in range(1, semi + 1)]
-    print(f"gare {len(W)}  fuori per gara: per mano del giocatore {st.mean(r['mie'] for r in W):.1f}, fra rivali {st.mean(r['altrui'] for r in W):.1f}, da soli nella propria trappola {st.mean(r['soli'] for r in W):.1f}  rallentamenti senza il giocatore {sum(r['finti'] for r in W)}  gare con ingorgo {sum(r['ingorgo'] > 0 for r in W)}")
+    print(f"gare {len(W)}  fuori per gara: per mano del giocatore {st.mean(r['mie'] for r in W):.1f}, fra rivali {st.mean(r['altrui'] for r in W):.1f}, da soli nella propria trappola {st.mean(r['soli'] for r in W):.1f}  rallentamenti senza il giocatore {sum(r['finti'] for r in W)}  gare con ingorgo {sum(r['ingorgo'] > 0 for r in W)}, secondi in tutto {sum(r['ingorgo'] for r in W):.0f}")
 
 def memoria(b, u):
     g = pagina(b, u, 320, 180)
@@ -129,6 +173,6 @@ def telefono(b, u):
             print(w, h, k, g.evaluate('''()=>{const R=[...document.querySelectorAll('#touch button,#touch .leva,#hud .box,#hud>*')].filter(e=>e.offsetParent!==null&&getComputedStyle(e).opacity>0.05&&(e.textContent.trim()||e.tagName==='CANVAS')&&e.getBoundingClientRect().width>4).map(e=>[e.id||e.className||e.dataset.press,e.getBoundingClientRect(),e]),o=[];for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){if(R[i][2].contains(R[j][2])||R[j][2].contains(R[i][2]))continue;const a=R[i][1],c=R[j][1],w=Math.min(a.right,c.right)-Math.max(a.left,c.left),h=Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top);if(w>6&&h>6)o.push([R[i][0],R[j][0],Math.round(w),Math.round(h)])}return o}'''))
 
 if __name__ == '__main__':
-    P = {f.__name__: f for f in (avvio, modi, difficolta, auto, fuori, memoria, terreno, menu, pad, telefono)}
+    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono)}
     if len(sys.argv) < 2 or sys.argv[1] not in P: sys.exit(__doc__)
     with sync_playwright() as p: b = p.chromium.launch(executable_path=CHROME, args=ARGS); P[sys.argv[1]](b, servi()); b.close()
