@@ -1,5 +1,6 @@
 // Partite in rete: messaggi, stanza, guardie e ladri, frasi pronte.
 
+import { fit, rate } from './classes.js';
 import { DISTRICTS, rng } from './config.js';
 import { flip, pads } from './flow.js';
 import { startRace, wireCar } from './grid.js';
@@ -172,7 +173,17 @@ export function hostStart(s) {
       ai: true
     })),
     grid = [...ai, ...hum],
+    boss = net.players.find(p => p.id === net.me) || net.players[0],
+    cls = rate(boss.veh).cls,
     at = performance.now() + 5200;
+  // le auto le decide chi ha creato la stanza: ognuno la sua, tutte nella sua classe, tutte uguali alla sua
+  for (const e of grid) {
+    if (s.cars === 'uguali') {
+      if (e.veh !== boss.veh) e.sig = '0000000';
+      e.veh = boss.veh;
+    }
+    e.prep = s.cars === 'classe' ? fit(e.veh, cls, e.ai ? R() : 0.5, !e.ai) : null;
+  }
   const cfg = {
     mode: s.mode,
     traps: s.traps !== false,
@@ -181,7 +192,17 @@ export function hostStart(s) {
     laps: s.laps,
     diff: s.diff,
     seed,
-    grid: grid.map(e => ({ id: e.id, name: e.name, veh: e.veh, paint: e.paint, neon: e.neon, sig: e.sig, skin: e.skin || null, ai: !!e.ai }))
+    grid: grid.map(e => ({
+      id: e.id,
+      name: e.name,
+      veh: e.veh,
+      paint: e.paint,
+      neon: e.neon,
+      sig: e.sig,
+      skin: e.skin || null,
+      ai: !!e.ai,
+      prep: e.prep
+    }))
   };
   net.tell({ k: 'start', cfg, at });
   startRace({ ...cfg, at, grid: grid.map(e => ({ ...e, isAI: !!e.ai, kind: e.ai ? 'ai' : e.id === net.me ? 'human' : 'remote' })) });

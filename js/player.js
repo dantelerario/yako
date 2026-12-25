@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { clamp, damp, lerp, wrapAngle } from './config.js';
 import { collidersNear, posts, onRoad } from './layout.js';
-import { vehicle } from './vehicles.js';
+import { prepared } from './classes.js';
 import { ground, landHits, inCity, EDGE, SEA } from './world.js';
 
 export const UP = { engine: [1, 1.1, 1.2, 1.32], tyres: [1, 1.1, 1.2, 1.3], cell: [1, 1.35, 1.7, 2.1] }; // potenziamenti, solo in città
@@ -35,8 +35,9 @@ export class Vehicle {
     this.manual = this.dry = false;
     this.aid = 0;
   }
-  setKind(id) {
-    this.S = vehicle(id);
+  // prep: potenziamenti e taratura di classe, solo in gara
+  setKind(id, prep = null) {
+    this.S = prepared(id, prep);
     this.kind = this.S.id;
   }
   clear() {

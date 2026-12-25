@@ -1,6 +1,7 @@
 // Avvio di una gara: griglia, avversari, auto e suoi rumori.
 
 import { View } from './cameras.js';
+import { CLASSES, fit, rate } from './classes.js';
 import { clamp, rng } from './config.js';
 import { bolted, coach, count, isMine, onChain, onFinish, onLap, onLaunch, onOut, onTrap, tip, toast } from './events.js';
 import { gift } from './fame.js';
@@ -19,6 +20,18 @@ import { getTrack } from './tracks.js';
 import { TrackView } from './trackview.js';
 import { closeRoads } from './traffic.js';
 import { vehicle } from './vehicles.js';
+
+// Officina e classi. I potenziamenti valgono da soli contro il computer: non in cronometro, nelle sfide via link,
+// nella gara del giorno, a scuola e in due sullo stesso schermo. Fuori dalla carriera i rivali corrono nella classe di chi gioca.
+function prepare(c, me, ai, seed) {
+  const plain = c.mode === 'cronometro' || c.dare || c.today || c.lesson,
+    L = me.map(m => rate(m.veh, plain || c.split ? null : save.up));
+  if (!plain && !c.split) me[0].prep = L[0].prep;
+  if (plain || c.career !== undefined) return;
+  const cls = CLASSES[Math.min(...L.map(q => CLASSES.indexOf(q.cls)))],
+    u = rng(G.champ ? 5 + G.champ.cup.tracks.length : seed + 77);
+  for (const a of ai) a.prep = fit(a.veh, cls, u());
+}
 
 // c: { mode, track, rev, laps, diff, num, split, grid?, at?, seed }
 export function startRace(c) {
@@ -89,6 +102,7 @@ export function startRace(c) {
       });
     }
     for (const a of ai) if (!a.skin && a.name !== 'Yakō') a.skin = randomSkin(R, 0.55);
+    prepare(c, me, ai, seed);
     entries = boss && c.leg ? [...me, ...ai] : [...ai, ...me];
   }
   flip(() => {

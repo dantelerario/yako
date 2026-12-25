@@ -1114,3 +1114,34 @@ html.touch #hud:has(#chain:not([hidden])) #toasts {
   -webkit-user-select: text;
   user-select: text;
 }
+
+/* classe dell'auto */
+.cls {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 9px;
+  padding: 1px 0;
+  border-radius: 4px;
+  background: #5a6076;
+  color: #0a0b12;
+  font-style: normal;
+  text-align: center;
+}
+.clsS {
+  background: var(--amber);
+}
+.clsA {
+  background: var(--vfd);
+}
+.clsB {
+  background: #8fb4ff;
+}
+#gClass {
+  margin: 14px 0 6px;
+}
+#gClass .note {
+  margin-top: 6px;
+}
+.mycar button {
+  flex: none;
+}

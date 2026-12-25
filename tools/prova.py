@@ -2,30 +2,32 @@
 """Banco di prova di Yakō: apre il gioco in Chrome senza finestra e lo misura.
 
 Preparazione, una volta sola, dentro tools/ (node_modules non va nel repo):
-  npm i three@0.180.0 peerjs@1.5.4 ; pip install playwright
+  npm i three@0.180.0 peerjs@1.5.4 peer ; pip install playwright
 Uso, dalla radice del repo:
   python3 tools/prova.py avvio       parte, memoria di picco, errori
   python3 tools/prova.py modi        tutte le modalità e i lavori in città, errori e una foto ciascuno
   python3 tools/prova.py difficolta  come si piazza lo stesso pilota medio ai quattro livelli (4 semi, 16 piste, 15-20 minuti)
   (SEMI=2 davanti al comando dimezza le gare di difficolta)
   python3 tools/prova.py stile       il carattere di ogni rivale, misurato in gara
-  python3 tools/prova.py auto        giro migliore di ogni mezzo su 6 piste
+  python3 tools/prova.py auto        giro migliore di ogni mezzo su 10 piste, classi, effetto dell'officina
   python3 tools/prova.py fuori       chi butta fuori chi, rallentamenti non dovuti, ingorghi
   python3 tools/prova.py memoria     24 gare di fila: le geometrie non devono crescere
   python3 tools/prova.py terreno     il terreno non deve coprire la strada
   python3 tools/prova.py menu        la camera del menu non deve finire sotto terra
   python3 tools/prova.py pad         gamepad e frecce nei menu, Start apre e chiude la pausa
   python3 tools/prova.py telefono    sovrapposizioni fra tasti e scritte su tre schermi
+  python3 tools/prova.py online      tre giocatori in una stanza vera, su un server PeerJS locale
 Con __YAKO_TEST il ciclo di disegno è fermo: si avanza con YAKO.step(dt) e si disegna con YAKO.draw(dt).
 All'inizio di una scena la camera fa una carrellata: prima di una foto servono snap = true e tr = null.
 Il giocatore non è racers[0] (parte in fondo): si cerca con r.v === YAKO.player.
 """
-import functools, http.server, json, os, shutil, statistics as st, sys, threading, time
+import functools, http.server, json, os, shutil, statistics as st, subprocess, sys, threading, time
 from playwright.sync_api import sync_playwright
 
 QUI = os.path.dirname(os.path.abspath(__file__)); RADICE = os.path.dirname(QUI); NM = os.path.join(QUI, 'node_modules'); FOTO = os.path.join(QUI, 'foto')
 CHROME = os.environ.get('CHROME') or shutil.which('google-chrome') or shutil.which('chromium')
-ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc', '--enable-precise-memory-info']
+ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--js-flags=--expose-gc', '--enable-precise-memory-info',
+        '--allow-loopback-in-peer-connection', '--disable-features=WebRtcHideLocalIpsWithMdns']
 
 class Muto(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -121,11 +123,20 @@ const a=Math.abs(Math.atan2(me.v.vel.x*Math.cos(me.v.yaw)-me.v.vel.z*Math.sin(me
     for n in sorted(A): print(f'{n:14s}' + ''.join(f"{st.mean(A[n].get(k, [0])):9.1f}" for k in K), len(A[n]['posto']))
 
 def auto(b, u):
-    g = pagina(b, u); V = ['kuroi', 'mame', 'taxi', 'tofu', 'kaze', 'kappa', 'yatai', 'oni', 'raijin', 'bus', 'kage', 'zero']; S = {v: [] for v in V}
-    for t in ('denki', 'torii', 'tengu', 'shio', 'anello', 'lanterne'):
-        L = {v: g.evaluate(GARA, [t, 'difficile', 7, 1, v, False])['giro'] for v in V}; m = min(L.values())
-        for v in V: S[v].append(L[v] / m)
-    for v, l in sorted(S.items(), key=lambda q: st.mean(q[1])): print(f'{v:8s} distacco medio dal più veloce {100 * (st.mean(l) - 1):.1f}%')
+    """Giro migliore dello stesso pilota: prima ogni mezzo di serie, poi tutti preparati per la classe A, poi la Kuroi con l'officina."""
+    J = '''async([t,veh,cls,up])=>{const Y=YAKO,C=await import('./js/classes.js'),prep=up?C.rate(veh,up).prep:cls?C.fit(veh,cls,.5,true):null;const g=[{name:'Tu',veh,sig:'0000000',paint:0xffffff,neon:0xffffff,skin:null,id:'me',kind:'human',prep}];
+Y.startRace({mode:'gara',track:t,rev:false,laps:0,diff:'difficile',num:1,split:false,seed:7,traps:false,grid:g});await new Promise(r=>setTimeout(r,40));const R=Y.G.race,me=R.racers[0];me.ai=R.brain(me,0);me.kind='ai';let n=0;while(!Y.G.over&&n<54000){Y.step(1/60);n++}return me.best}'''
+    g = pagina(b, u, 320, 180); V = ['kuroi', 'mame', 'taxi', 'tofu', 'kaze', 'kappa', 'yatai', 'oni', 'raijin', 'bus', 'kage', 'zero']; T = ('denki', 'torii', 'tengu', 'shio', 'anello', 'lanterne', 'edo', 'ryu', 'kasumi', 'yuki')
+    base = {t: g.evaluate(J, [t, 'zero', None, None]) for t in T}
+    def giro(v, cls=None, up=None):  # media e mediana insieme: una pista storta non deve decidere la classe
+        L = [100 * (g.evaluate(J, [t, v, cls, up]) / base[t] - 1) for t in T]; return (st.mean(L) + st.median(L)) / 2
+    D = {v: giro(v) for v in V}; K = {v: g.evaluate("async v=>{const C=await import('./js/classes.js');return [C.rate(v).cls,C.LAP[v]]}", v) for v in V}
+    for v in sorted(V, key=D.get): print(f'{v:8s} classe {K[v][0]}  distacco dal riferimento {D[v]:5.1f}%  scritto in classes.js {K[v][1]}')
+    for c in 'SABC':
+        L = [D[v] for v in V if K[v][0] == c]; print(f'classe {c}: {len(L)} mezzi, differenza fra il migliore e il peggiore {max(L) - min(L):.1f}%')
+    L = {v: giro(v, 'A') for v in V}; print(f"preparati per la classe A: differenza {max(L.values()) - min(L.values()):.1f}%  " + ' '.join(f'{v} {x:.1f}' for v, x in sorted(L.items(), key=lambda q: q[1])))
+    for e, t, c in ((1, 0, 0), (1, 1, 1), (2, 2, 2), (3, 3, 3)):
+        up = {'engine': e, 'tyres': t, 'cell': c}; print('Kuroi con motore, gomme, cella', e, t, c, 'classe', g.evaluate("async u=>(await import('./js/classes.js')).rate('kuroi',u).cls", up), f"distacco {giro('kuroi', None, up):.1f}%")
 
 def fuori(b, u, semi=2):
     g = pagina(b, u); W = [g.evaluate(GARA, [t, 'media', s, n, 'kuroi', True]) for t in ('denki', 'torii', 'kasumi', 'molo', 'luna', 'lanterne', 'fabbrica', 'tengu', 'jigoku') for n in (6, 8) for s in range(1, semi + 1)]
@@ -164,6 +175,38 @@ def pad(b, u):
         colpo(1); print(s0, 'posizioni diverse', len(set(L)), 'poi B:', su(), '(deve essere home)')
     print('errori', g.errori)
 
+# ---- partite online: un server PeerJS qui dentro e più pagine che corrono davvero insieme
+PEER = "self.__YAKO_PEER={host:'127.0.0.1',port:9100,path:'/',secure:false};{const q=performance.now.bind(performance);performance.now=()=>q()*%g}"
+CORRI = '''()=>{if(self.__giro)return;const Y=YAKO;let t=performance.now();self.__giro=setInterval(()=>{const q=performance.now();let d=Math.min(0.5,(q-t)/1000);t=q;
+const R=Y.G.race,me=R&&R.racers.find(r=>r.v===Y.player);if(me&&!me.ai&&!Y.G.over){me.ai=R.brain(me,me.k);me.kind='ai'}for(;d>1e-4;d-=1/60)Y.step(Math.min(d,1/60))},12)}'''
+VISTA = '''()=>{const R=YAKO.G.race;return {stato:YAKO.G.state,fine:!!YAKO.G.over,t:R?+R.time.toFixed(1):null,ruolo:YAKO.net.role,io:YAKO.net.me,
+auto:R?R.racers.map(r=>[r.id,r.name,r.v.kind,+(r.v.S.v).toFixed(2),+(r.v.S.g).toFixed(2),r.lap,+(r.finish||0).toFixed(1),r.isAI?'pc':'']):[]}}'''
+class Stanza:
+    def __init__(self, b, u, nomi, k=1):
+        self.p = subprocess.Popen(['node', os.path.join(QUI, 'peer.mjs'), '9100'], stdout=subprocess.PIPE); self.p.stdout.readline(); self.b, self.u, self.k = b, u, k
+        self.g = [self.entra(n) for n in nomi]; h = self.g[0]; h.evaluate('()=>YAKO.menus.host()'); h.wait_for_function('YAKO.net.role==="host"'); self.codice = h.evaluate('YAKO.net.code')
+        for g in self.g[1:]: self.siedi(g)
+    def entra(self, nome):
+        n, v = nome; g = pagina(self.b, self.u, 320, 180, script=PEER % self.k)
+        g.evaluate('([n,v])=>{YAKO.save.name=n;YAKO.save.car=v;if(!YAKO.save.own.includes(v))YAKO.save.own.push(v)}', [n, v]); return g
+    def siedi(self, g): g.evaluate('c=>YAKO.menus.join(c)', self.codice); g.wait_for_function('YAKO.net.role==="guest"')
+    def via(self, **s):
+        h = self.g[0]; h.evaluate('s=>{Object.assign(YAKO.menus.lset,s);YAKO.menus.push();}', s); time.sleep(1.2); [g.evaluate(CORRI) for g in self.g]; h.evaluate('()=>document.getElementById("lGo").click()')
+        for g in self.g: g.wait_for_function('YAKO.G.race')
+    def chiudi(self): self.p.terminate()
+def online(b, u):
+    s = Stanza(b, u, [('Aiko', 'kuroi'), ('Beni', 'bus'), ('Chiyo', 'zero')], 4)
+    try:
+        for c in ('libere', 'classe', 'uguali'):
+            s.via(track='denki', laps=1, mode='gara', diff='media', ai=5, cars=c, rev=False); time.sleep(1.5); V = [g.evaluate(VISTA) for g in s.g]
+            print('\n' + c)
+            for g, w in zip(s.g, V): me = next(a for a in w['auto'] if a[0] == w['io']); print('  ', me[1], me[2], 'velocità', me[3], 'tenuta', me[4], [a[2] for a in w['auto']])
+            for g in s.g: g.wait_for_function('YAKO.G.over', timeout=300000)
+            print('   arrivi', [g.evaluate('()=>[...document.querySelectorAll("#rows tr, #rTable tr")].map(e=>e.textContent.trim().slice(0,40))') for g in s.g][:1]); print('  ', [[(a[1], a[6]) for a in g.evaluate(VISTA)['auto']] for g in s.g][0])
+            s.g[0].evaluate('()=>document.getElementById("eNext").click()'); [g.wait_for_function('YAKO.G.state==="menu"') for g in s.g]; time.sleep(1)
+        print('errori', [e for g in s.g for e in g.errori][:5])
+    finally: s.chiudi()
+
 def telefono(b, u):
     os.makedirs(FOTO, exist_ok=True); g = pagina(b, u, 844, 390, has_touch=True, is_mobile=True, device_scale_factor=2); g.evaluate("()=>{YAKO.save.set.steer='leva';YAKO.save.tips.pads=9}")
     for w, h in ((844, 390), (667, 375), (390, 844)):
@@ -173,6 +216,6 @@ def telefono(b, u):
             print(w, h, k, g.evaluate('''()=>{const R=[...document.querySelectorAll('#touch button,#touch .leva,#hud .box,#hud>*')].filter(e=>e.offsetParent!==null&&getComputedStyle(e).opacity>0.05&&(e.textContent.trim()||e.tagName==='CANVAS')&&e.getBoundingClientRect().width>4).map(e=>[e.id||e.className||e.dataset.press,e.getBoundingClientRect(),e]),o=[];for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){if(R[i][2].contains(R[j][2])||R[j][2].contains(R[i][2]))continue;const a=R[i][1],c=R[j][1],w=Math.min(a.right,c.right)-Math.max(a.left,c.left),h=Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top);if(w>6&&h>6)o.push([R[i][0],R[j][0],Math.round(w),Math.round(h)])}return o}'''))
 
 if __name__ == '__main__':
-    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono)}
+    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono, online)}
     if len(sys.argv) < 2 or sys.argv[1] not in P: sys.exit(__doc__)
     with sync_playwright() as p: b = p.chromium.launch(executable_path=CHROME, args=ARGS); P[sys.argv[1]](b, servi()); b.close()

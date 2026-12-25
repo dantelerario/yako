@@ -11,6 +11,7 @@ import { furyMedal } from './ram.js';
 import { PARTS, KEYS, cleanSig, level, withPart, grade, COVERS } from './tuning.js';
 import { copyText } from './diag.js';
 import { LEVEL, LEVELS, RANK } from './driver.js';
+import { SPAN, missing, prepared, rate } from './classes.js';
 
 const $ = id => document.getElementById(id),
   css = c => '#' + (c >>> 0).toString(16).padStart(6, '0'),
@@ -53,7 +54,7 @@ export class Menus {
     if (!S.own.includes(S.car2)) S.car2 = 'mame';
     this.rev = false;
     this.laps = 0;
-    this.lset = { traps: true, mode: 'gara', track: s.track, rev: false, laps: 3, ai: 6, diff: 'media' };
+    this.lset = { traps: true, mode: 'gara', track: s.track, rev: false, laps: 3, ai: 6, diff: 'media', cars: 'classe' };
     $('modes').onclick = $('links').onclick = e => {
       const b = e.target.closest('[data-to]');
       if (!b) return;
@@ -154,6 +155,7 @@ export class Menus {
     L('lLap', 'laps', Number);
     L('lAi', 'ai', Number);
     L('lDif', 'diff');
+    L('lCars', 'cars');
     L('lTrap', 'traps', v => v === '1');
     $('lTracks').onclick = e => {
       const b = e.target.closest('button');
@@ -677,15 +679,17 @@ export class Menus {
     $('oLaps').value = this.laps;
     $('oDiff').value = s.diff;
     $('oNum').value = few ? Math.min(4, s.num) : s.num;
-    this.mine('car1', S.car, this.split ? 'Giocatore 1' : 'La tua auto');
+    // la classe tiene conto dell'officina solo dove l'officina vale
+    const cls = rate(S.car, this.split || s.mode === 'cronometro' ? null : S.up).cls;
+    this.mine('car1', S.car, this.split ? 'Giocatore 1' : s.mode === 'cronometro' ? 'La tua auto, di serie' : `La tua auto, classe ${cls}`);
     $('car2').hidden = !this.split;
     if (this.split) this.mine('car2', S.car2, 'Giocatore 2');
     if (a.G.state === 'menu') this.preview();
     void scroll;
   }
-  mine(id, k, who) {
+  mine(id, k, who, swap = true) {
     const v = vehicle(k);
-    $(id).innerHTML = `<div><small>${who}</small><b>${v.name}</b></div><button class="alt">Cambia</button>`;
+    $(id).innerHTML = `<div><small>${who}</small><b>${v.name}</b></div>${swap ? '<button class="alt">Cambia</button>' : ''}`;
   }
 
   // ---- garage
@@ -702,7 +706,7 @@ export class Menus {
       const o = S.own.includes(q.id);
       return (
         `<button data-v="${q.id}" class="${o ? 'own' : ''}" aria-pressed="${q.id === v.id}"><b>${q.name}</b><small>` +
-        `${q.id === S[slot] ? 'In uso' : o ? 'Tua' : a.yen(q.price)}</small></button>`
+        `${q.id === S[slot] ? 'In uso' : o ? 'Tua' : a.yen(q.price)}, classe ${rate(q.id, S.up).cls}</small></button>`
       );
     }).join('');
     {
@@ -712,17 +716,19 @@ export class Menus {
       $('cFix').disabled = S.yen < c;
     }
     $('cList').scrollLeft = cx;
-    $('cName').textContent = `${v.name} ${v.jp}`;
+    const K = rate(v.id, S.up),
+      now = prepared(v.id, K.prep);
+    $('cName').innerHTML = `<i class="cls cls${K.cls}" aria-label="Classe ${K.cls}">${K.cls}</i>${v.name} ${v.jp}`;
     $('cDesc').textContent = `${v.desc} ${DRIVE[v.d][0].toUpperCase()}${DRIVE[v.d].slice(1)}.`;
     const B = $('cBuy');
     B.textContent = v.id === S[slot] ? 'In uso' : own ? 'Usa questa' : `Compra, ${a.yen(v.price)}`;
     B.disabled = v.id === S[slot] || (!own && S.yen < v.price) || (race && a.G.state === 'race');
     const st = [
-      ['Velocità', (v.v - 41) / 9.2],
-      ['Scatto', (v.a - 9.5) / 6],
-      ['Tenuta', (v.g - 13) / 6.4],
+      ['Velocità', (now.v - 41) / 10.5],
+      ['Scatto', (now.a - 9.5) / 7.5],
+      ['Tenuta', (now.g - 13) / 8],
       ['Peso', v.m / 3],
-      ['Turbo', v.t / 1.7]
+      ['Turbo', now.t / 2.2]
     ];
     $('cStats').innerHTML = st
       .map(([n, x]) => `<div class="stat"><span>${n}</span><i><b style="width:${Math.round(Math.max(0.06, Math.min(1, x)) * 100)}%"></b></i></div>`)
@@ -776,16 +782,38 @@ export class Menus {
       ['gNeon', 'neon']
     ])
       [...$(id).children].forEach((b, i) => b.setAttribute('aria-pressed', i === S[k]));
+    $('gClass').innerHTML = this.standing(v, K);
     $('gUp').innerHTML = Object.entries(UPS)
-      .map(([k, [n, d]]) => {
+      .map(([k, [n, d0]]) => {
         const l = S.up[k],
-          c = a.COST[l];
+          c = a.COST[l],
+          q = c === undefined ? null : rate(v.id, { ...S.up, [k]: l + 1 }),
+          d = !q
+            ? d0
+            : q.cls !== K.cls
+              ? `${d0}. Col prossimo livello passi in classe ${q.cls}`
+              : q.p === K.p
+                ? `${d0}. In gara sei già al limite della classe`
+                : d0;
         return (
           `<div class="up"><span>${n} ${'●'.repeat(l)}${'○'.repeat(3 - l)}</span><small>${d}</small><button data-k="${k}" ` +
           `${c === undefined || S.yen < c ? 'disabled' : ''}>${c === undefined ? 'Al massimo' : a.yen(c)}</button></div>`
         );
       })
       .join('');
+  }
+  // dove sta l'auto nella sua classe, a parole e con una tacca
+  standing(v, K) {
+    const [a, b] = SPAN[K.cls],
+      x = Math.round(100 * Math.max(0, Math.min(1, (b - K.p) / (b - a)))),
+      m = missing(K),
+      pct = n => (Math.ceil(n * 10) / 10).toFixed(1).replace('.', ','),
+      next = m ? `Le manca l’${pct(m.by)}% sul giro per la classe ${m.cls}.` : 'È la classe più alta.',
+      full = K.cut ? ' Il regolamento non la lascia andare più forte di così in questa classe.' : '';
+    return (
+      `<div class="stat"><span>Classe ${K.cls}</span><i><b style="width:${Math.max(4, x)}%"></b></i></div>` +
+      `<p class="note">${v.name}: ${x < 34 ? 'fra le più lente' : x < 67 ? 'a metà' : 'fra le più veloci'} della classe ${K.cls}. ${next}${full}</p>`
+    );
   }
   // livrea: la finitura e il disegno si comprano una volta, poi vanno su qualunque auto
   skins(id, own) {
@@ -1037,21 +1065,27 @@ export class Menus {
     $('lTrap').disabled = !host;
     $('lRev').parentElement.hidden = md === 'accelerazione';
     $('lLap').parentElement.hidden = town || ['accelerazione', 'inseguimento'].includes(md);
-    $('lAi').parentElement.hidden = $('lDif').parentElement.hidden = town;
+    $('lAi').parentElement.hidden = $('lDif').parentElement.hidden = $('lCars').parentElement.hidden = town;
     if (town) $('lTr').hidden = $('lRev').parentElement.hidden = true;
     for (const [id, k] of [
       ['lMode', 'mode'],
       ['lRev', 'rev'],
       ['lLap', 'laps'],
       ['lAi', 'ai'],
-      ['lDif', 'diff']
+      ['lDif', 'diff'],
+      ['lCars', 'cars']
     ]) {
       $(id).value = k === 'rev' ? (this.lset.rev ? '1' : '0') : String(this.lset[k]);
       $(id).disabled = !host;
     }
     $('lGo').hidden = !host;
     $('lTracks').hidden = town;
-    this.mine('car3', this.a.save.car, 'La tua auto');
+    {
+      const boss = n.players[0]?.veh || this.a.save.car,
+        how = town ? 'libere' : this.lset.cars;
+      if (how === 'uguali') this.mine('car3', boss, 'Si corre tutti con questa', false);
+      else this.mine('car3', this.a.save.car, how === 'classe' ? `La tua auto, preparata per la classe ${rate(boss).cls}` : 'La tua auto');
+    }
   }
 
   pause(on) {

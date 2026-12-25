@@ -127,7 +127,8 @@ npx serve .
 | `js/weather.js` | meteo e strade allagate |
 | `js/heist.js`, `js/dare.js` | guardie e ladri online, sfida via link |
 | `js/tuning.js`, `js/cover.js` | elaborazioni, voto, copertine |
-| `js/net.js` | stanze e sincronizzazione online |
+| `js/net.js`, `js/signals.js` | stanze e sincronizzazione online; messaggi che arrivano dagli altri |
+| `js/classes.js` | classi C, B, A, S, officina in gara, messa a punto delle auto |
 | `js/vehicles.js`, `js/cars.js`, `js/fleet.js`, `js/player.js` | numeri, modelli e dinamica di guida dei mezzi |
 | `js/layout.js`, `js/city.js`, `js/bag.js`, `js/config.js` | pianta della città, edifici, insegne, quartieri, qualità grafica |
 | `js/carfx.js`, `js/trails.js` | scie, fiammate, scintille, schizzi delle auto |

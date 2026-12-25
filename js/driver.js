@@ -12,10 +12,10 @@ export const RANK = { facile: 1, media: 2, dura: 2.5, difficile: 3 };
 
 // v velocità, g tenuta sfruttata, err imprecisione, cut scorciatoie, boost turbo, trap trappole
 export const SKILL = {
-  facile: { v: 0.865, g: 0.784, err: 0.97, cut: 0, boost: 0.25, trap: 0.05 },
-  media: { v: 0.924, g: 0.864, err: 0.6, cut: 0.15, boost: 0.6, trap: 0.16 },
-  dura: { v: 0.938, g: 0.878, err: 0.44, cut: 0.25, boost: 0.8, trap: 0.24 },
-  difficile: { v: 0.974, g: 0.921, err: 0.3, cut: 0.35, boost: 1, trap: 0.34 },
+  facile: { v: 0.862, g: 0.781, err: 0.97, cut: 0, boost: 0.25, trap: 0.05 },
+  media: { v: 0.915, g: 0.856, err: 0.6, cut: 0.15, boost: 0.6, trap: 0.16 },
+  dura: { v: 0.952, g: 0.893, err: 0.42, cut: 0.25, boost: 0.8, trap: 0.24 },
+  difficile: { v: 0.976, g: 0.924, err: 0.3, cut: 0.35, boost: 1, trap: 0.34 },
   prova: { v: 0.92, g: 0.86, err: 0.6, cut: 0.15, boost: 0.6, trap: 0.16 } // il pilota medio di tools/prova.py: non si tocca
 };
 
@@ -29,17 +29,17 @@ export const SKILL = {
 //   clean     lascia spazio quando passa e quando segue
 const PLAIN = { v: 1, g: 1, err: 1, pass: 1, block: 0, hold: 0, ram: 0, tow: 0, trap: 1, thin: 0, fly: 0, slide: 0, save: 0, clean: 0, cut: 1 };
 export const STYLE = {
-  Goro: { v: 1.045, g: 0.91, err: 0.6, pass: 0.5, block: 1, trap: 0.4, cut: 0 },
-  Akane: { v: 0.975, g: 1.16, err: 0.1, pass: 1, trap: 0.3, clean: 1 },
-  Mika: { v: 1.01, g: 1.02, err: 2.1, pass: 2.2, trap: 1, cut: 2.2 },
-  Ryo: { v: 1.015, g: 0.99, err: 1, pass: 1.2, ram: 1, trap: 1.2 },
-  'Signora Kato': { v: 1.02, g: 1, err: 0.15, pass: 0.3, hold: 1, trap: 0.5, cut: 0 },
+  Goro: { v: 1.055, g: 0.94, err: 0.6, pass: 0.5, block: 1, trap: 0.4, cut: 0 },
+  Akane: { v: 0.985, g: 1.16, err: 0.1, pass: 1, trap: 0.3, clean: 1 },
+  Mika: { v: 1.0, g: 1.005, err: 2.1, pass: 2.2, trap: 1, cut: 2.2 },
+  Ryo: { v: 1.032, g: 1.01, err: 1, pass: 1.2, ram: 1, trap: 1.2 },
+  'Signora Kato': { v: 1.008, g: 0.985, err: 0.15, pass: 0.3, hold: 1, trap: 0.5, cut: 0 },
   'Ispettore Oba': { v: 0.985, g: 0.99, err: 0.05, pass: 0.8, trap: 3, cut: 0, clean: 0.7 },
   Nadia: { v: 0.985, g: 0.99, err: 0.12, pass: 0.9, thin: 1, trap: 0.7, clean: 0.6 },
-  Sora: { v: 1, g: 0.985, err: 0.6, pass: 1, fly: 1 },
+  Sora: { v: 0.995, g: 0.98, err: 0.6, pass: 1, fly: 1 },
   'Tetsuo K.': { v: 1, g: 1.02, err: 0.6, pass: 1, slide: 1 },
   Hana: { v: 0.985, g: 0.99, err: 0.7, pass: 1, save: 1 },
-  Jiro: { v: 1, g: 0.985, err: 0.4, pass: 0.55, tow: 1, block: 0.7, trap: 0.8 },
+  Jiro: { v: 1.01, g: 1.0, err: 0.4, pass: 0.55, tow: 1, block: 0.7, trap: 0.8 },
   Yakō: { v: 1.01, g: 1.03, err: 0, pass: 1.3, trap: 1.4 }
 };
 export const styleOf = name => ({ ...PLAIN, ...(STYLE[String(name || '').replace('Il cugino di ', '')] || {}) });

@@ -150,7 +150,7 @@ export class Race {
     };
     this.racers = ents.map((e, k) => {
       const v = e.vehicle || new Vehicle(e.veh);
-      v.setKind(e.veh);
+      v.setKind(e.veh, e.prep || null);
       v.remote = e.kind === 'remote';
       v.manual = drag;
       v.dry = o.mode === 'streetx';

@@ -119,13 +119,15 @@ export function count(k) {
     for (const h of my.rhs) h.big('走れ', 900);
   }
 }
+const tuned = r => !!r.prep?.up && Object.values(r.prep.up).some(Boolean);
 export function onLap(r, t) {
   if (!isMine(r) || G.race.drift) return;
   const T = G.race.track,
     key = T.d.id + (T.rev ? '~' : ''),
     b = save.laps[key];
   if (r.bent === r.lap - 1) return my.hud.toast(`Giro in ${clock(t)}, riavvolto: non vale per i record`);
-  if (!b || t < b.t) {
+  // i record si fanno con l'auto di serie: in cronometro l'officina non vale
+  if ((!b || t < b.t) && !tuned(r)) {
     save.laps[key] = { t, veh: r.veh };
     store();
     my.hud.toast(`Giro record ${clock(t)}`, 'good');

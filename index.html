@@ -78,6 +78,8 @@
     <link rel="modulepreload" href="js/law.js" />
     <link rel="modulepreload" href="js/layout.js" />
     <link rel="modulepreload" href="js/main.js" />
+    <link rel="modulepreload" href="js/classes.js" />
+    <link rel="modulepreload" href="js/signals.js" />
     <link rel="modulepreload" href="js/driver.js" />
     <link rel="modulepreload" href="js/diag.js" />
     <link rel="modulepreload" href="js/nav.js" />
@@ -996,6 +998,13 @@
                 <option value="dura">Agguerriti</option>
                 <option value="difficile">Spietati</option>
               </select></label
+            ><label class="row"
+              ><span>Auto</span
+              ><select id="lCars">
+                <option value="libere">Libere</option>
+                <option value="classe">Stessa classe</option>
+                <option value="uguali">Tutte uguali</option>
+              </select></label
             >
           </div>
           <div class="mycar" id="car3"></div>
@@ -1228,7 +1237,12 @@
         </div>
         <div id="cUp">
           <h3>Officina</h3>
-          <p class="note">I potenziamenti valgono nella città libera. In gara si corre ad armi pari.</p>
+          <p class="note">
+            Vale su tutte le tue auto: nella città libera, in gara singola, in campionato e in carriera, dove può farti salire di classe. In gara
+            singola e in campionato i rivali corrono nella tua. Non vale online, in due sullo stesso schermo, in cronometro, nelle sfide via link e
+            nella gara del giorno: lì si corre con l’auto di serie, e i record si fanno così.
+          </p>
+          <div id="gClass"></div>
           <div id="gUp"></div>
         </div>
       </div>
