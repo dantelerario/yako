@@ -437,7 +437,11 @@ export class Race {
       for (const b of this.board) b.pts = Math.round((b.goal * Math.pow(clamp(h / L, 0, 1), b.w)) / 10) * 10;
     }
     this.rank();
-    if (this.mode === 'inseguimento' && go && !this.o.client) this.chase(dt);
+    if (this.mode === 'inseguimento' && go) {
+      if (this.o.client)
+        this.cutT = Math.max(0, this.cutT - dt); // decide l'arbitro: qui serve solo a mostrare quanto manca
+      else this.chase(dt);
+    }
     this.finish(dt);
   }
   progress(r, dt) {
@@ -589,19 +593,21 @@ export class Race {
     } else if (!h.length && this.racers.every(r => r.finish)) this.endT = 9;
     if (this.endT > 2.2) this.end();
   }
-  end() {
-    if (this.over) return;
+  // la classifica come sta adesso, con una stima per chi non è ancora arrivato
+  standings() {
     this.over = true;
-    const lead = this.order[0],
-      T = this.track;
+    this.rank();
+    const T = this.track;
     for (const r of this.racers)
       if (!r.finish && !r.out && this.mode !== 'inseguimento' && this.mode !== 'furia' && !this.pair && !this.drift) {
         const left = (this.dist || this.laps * T.len) - r.prog,
           pace = Math.max(16, r.prog / Math.max(this.time, 1));
         r.est = this.time + left / pace;
       }
-    void lead;
-    this.cb.end?.(this.order);
+    return this.order;
+  }
+  end() {
+    if (!this.over) this.cb.end?.(this.standings());
   }
 }
 export function rivals(n, taken, R, diff) {

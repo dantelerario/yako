@@ -15,7 +15,7 @@ import { startCity } from './town.js';
 import { TRACKS, getTrack } from './tracks.js';
 import { vehicle } from './vehicles.js';
 
-const rowsOf = o =>
+export const rowsOf = o =>
   o.map((r, i) => ({
     id: r.id,
     name: r.name,
@@ -85,15 +85,18 @@ function endLeg() {
     replay: replay.ok && my.views.length < 2
   });
 }
-export function finishRace(rows) {
+// last: la stanza ha perso l'host. Chi non era ancora arrivato vede la classifica di quel momento, senza premio
+export function finishRace(rows, last) {
   if (G.over) return;
   G.over = true;
   const c = G.cfg,
     T = getTrack(c.track, c.rev),
-    me = rows.find(r => r.id === (net.on ? net.me : 'me')),
+    id = last ? last.me : net.on ? net.me : 'me',
+    me = rows.find(r => r.id === id),
+    cut = !!last && (!me || me.est),
     pos = me?.pos || rows.length,
     f = { facile: 0.7, media: 1, dura: 1.22, difficile: 1.45 }[c.diff || 'media'] * (0.7 + T.d.stars * 0.3) * (T.land ? 1.6 : 1);
-  const solo = rows.length < 2,
+  const solo = rows.length < 2 || cut,
     prize = solo
       ? 0
       : c.mode === 'furia'
@@ -103,7 +106,7 @@ export function finishRace(rows) {
   my.hud.money(save.yen);
   const kos = G.race?.racers.find(r => r.v === player)?.kos || 0,
     medal = c.mode === 'furia' ? furyMedal(me?.pts || 0, c.diff) : null,
-    extra = tally(c, T, me, pos, rows, f, kos, medal);
+    extra = cut ? {} : tally(c, T, me, pos, rows, f, kos, medal);
   if (me && c.mode === 'derapata') {
     const k = c.track + (c.rev ? '~' : '');
     if (me.pts > (save.pts[k] || 0)) {
@@ -128,6 +131,9 @@ export function finishRace(rows) {
     track: T,
     champ: G.champ,
     online: net.role,
+    me: id,
+    lone: last?.why,
+    cut,
     mode: c.mode
   });
 }

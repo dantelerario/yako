@@ -1,5 +1,5 @@
 // Il gioco si apre anche senza rete e si aggiorna da solo: prima si chiede al sito se c'è di nuovo, la copia salvata serve solo da riserva.
-const CACHE = 'yako-17',
+const CACHE = 'yako-18',
   THREE = 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/',
   CORE = [
     './',
@@ -44,6 +44,7 @@ const CACHE = 'yako-17',
     'js/law.js',
     'js/layout.js',
     'js/main.js',
+    'js/rejoin.js',
     'js/backup.js',
     'js/first.js',
     'js/keys.js',

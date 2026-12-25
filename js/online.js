@@ -10,6 +10,7 @@ import { KOBAN } from './layout.js';
 import { MAX, cleanName } from './net.js';
 import { Vehicle } from './player.js';
 import { rivals } from './race.js';
+import { announced } from './rejoin.js';
 import { save, store } from './save.js';
 import { $, G, TEST, mates, my, net, player, sound } from './state.js';
 import { startCity, zoneAt } from './town.js';
@@ -23,15 +24,17 @@ export function addMate(p) {
   mates.set(p.id, { ...p, v });
   my.fleet.kind(v.kind, p.sig);
 }
-export function gone(id, name) {
+// wait: è caduto, non se n'è andato. L'auto la porta avanti il computer, e per un minuto può riprendersela
+export function gone(id, name, wait) {
   const r = G.race?.racers.find(q => q.id === id);
   name = name || r?.name || mates.get(id)?.name;
-  if (name) my.hud.toast(`${name} è uscito`, 'bad');
+  if (name && !(wait && r?.isAI)) my.hud.toast(wait && r ? `${name} è caduto: ha un minuto per rientrare` : `${name} è uscito`, 'bad');
   mates.delete(id);
   if (r && !r.out) {
     r.isAI = true;
     if (net.role === 'host' && !r.finish) {
       r.kind = 'ai';
+      r.ai = null;
       r.v.remote = false;
       r.v.W = null;
       wireCar(r.v, r);
@@ -205,6 +208,7 @@ export function hostStart(s) {
     }))
   };
   net.tell({ k: 'start', cfg, at });
+  announced({ cfg, at });
   startRace({ ...cfg, at, grid: grid.map(e => ({ ...e, isAI: !!e.ai, kind: e.ai ? 'ai' : e.id === net.me ? 'human' : 'remote' })) });
 }
 // ---- due parole online

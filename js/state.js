@@ -25,6 +25,7 @@ export const HZ = 1 / 120;
 export const coarse = matchMedia('(pointer:coarse)').matches;
 export const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 export const G = {
+  seated: true, // online: false mentre si rientra in gara, finché l'arbitro non restituisce l'auto
   touch: coarse,
   state: 'boot',
   paused: false,

@@ -78,6 +78,7 @@
     <link rel="modulepreload" href="js/law.js" />
     <link rel="modulepreload" href="js/layout.js" />
     <link rel="modulepreload" href="js/main.js" />
+    <link rel="modulepreload" href="js/rejoin.js" />
     <link rel="modulepreload" href="js/backup.js" />
     <link rel="modulepreload" href="js/first.js" />
     <link rel="modulepreload" href="js/keys.js" />
@@ -1455,7 +1456,10 @@
             finisci al posto di polizia: multa, e addio carico.
           </p>
           <h3 style="margin-top: 22px">Online</h3>
-          <p class="note">Se apri tu la stanza, tieni il gioco aperto e il telefono sbloccato: se lo chiudi, la partita finisce per tutti.</p>
+          <p class="note">
+            Se apri tu la stanza, tieni il gioco aperto e il telefono sbloccato: se lo chiudi, la gara finisce e gli altri devono riaprirne una. Se
+            cadi, hai un minuto per riprenderti l’auto.
+          </p>
         </section>
       </div>
       <div class="cols">
@@ -2604,6 +2608,13 @@
       </div>
     </div>
     <div id="nab" aria-hidden="true"><b>逮捕</b><span id="nabT">Arrestato</span></div>
+    <div class="over" id="again" hidden>
+      <div role="dialog" aria-label="Collegamento">
+        <h2 id="againT"></h2>
+        <p class="note" id="againS" role="status"></p>
+        <div class="acts"><button class="alt" id="againNo">Lascia perdere</button></div>
+      </div>
+    </div>
     <div class="over" id="bust" hidden>
       <div role="dialog" aria-label="Arrestato">
         <h2>Arrestato</h2>

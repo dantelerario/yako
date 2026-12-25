@@ -12,6 +12,7 @@ import { PARTS, KEYS, cleanSig, level, withPart, grade, COVERS } from './tuning.
 import { copyText } from './diag.js';
 import { LEVEL, LEVELS, RANK } from './driver.js';
 import { startFirst } from './first.js';
+import { isLone, leaveRoom, reopen } from './rejoin.js';
 import { showKeys, stopKeys, wireKeys } from './keyview.js';
 import { showBackup, wireBackup } from './backup.js';
 import { SPAN, missing, prepared, rate } from './classes.js';
@@ -409,7 +410,7 @@ export class Menus {
     $('bHelp').onclick = () => this.open('help');
     $('eNext').onclick = () => {
       $('results').hidden = true;
-      if (this.asked(true)) return;
+      if (this.asked(true) || reopen()) return;
       api.nextRace();
     };
     $('bDare').onclick = e => {
@@ -420,6 +421,7 @@ export class Menus {
     $('eMenu').onclick = () => {
       $('results').hidden = true;
       if (this.asked(false)) return;
+      if (isLone()) return leaveRoom();
       if (api.dropDare()) return this.show('home');
       api.quit(api.net.on ? 'online' : api.G.state === 'city' ? 'town' : api.special() ? 'carriera' : 'race');
     };
@@ -995,6 +997,37 @@ export class Menus {
     }
     this.busy(false);
   }
+  // la classifica è già aperta quando l'host se ne va: cambia solo quello che si può fare dopo
+  lone(why) {
+    $('eSub').textContent += ` ${why}`;
+    $('eNext').textContent = 'Riapri la stanza';
+    $('eMenu').textContent = 'Esci dalla stanza';
+  }
+  // riapre una stanza rimasta senza host: chi arriva primo la crea, gli altri trovano il codice già preso ed entrano
+  async reopen(set, code) {
+    const { net } = this.a,
+      p = this.a.profile();
+    if (set) this.lset = { ...this.lset, ...set };
+    this.stack = ['home'];
+    this.show('online');
+    this.busy(true, 'Riapro la stanza…');
+    let err = null;
+    for (let k = 0; k < 4 && !net.on; k++) {
+      try {
+        await net.host(p, this.lset, code);
+      } catch (e) {
+        err = e;
+        if (e?.type === 'unavailable-id') await net.join(code, p).catch(q => (err = q));
+        else break;
+        if (!net.on) await new Promise(r => setTimeout(r, 900));
+      }
+    }
+    this.busy(false);
+    if (!net.on) return this.netMsg(this.err(err));
+    this.netMsg('');
+    this.stack = ['home', 'online'];
+    this.show('lobby');
+  }
   async join(code) {
     code = String(code).trim().toUpperCase();
     if (!/^[A-Z0-9]{4}$/.test(code)) return this.netMsg('Il codice ha quattro caratteri, per esempio K7QX.');
@@ -1059,7 +1092,7 @@ export class Menus {
       .join('');
     $('lNote').textContent = host
       ? n.players.length < 2
-        ? 'Manda il codice o il link agli amici. Tieni il gioco aperto: se lo chiudi, la stanza finisce.'
+        ? 'Manda il codice o il link agli amici. Tieni il gioco aperto: se lo chiudi, la gara finisce per tutti.'
         : `Siete in ${n.players.length}. Quando siete pronti, premi Via.`
       : n.live === 'gara'
         ? 'C’è una gara in corso. Aspetta qui: entri alla prossima.'
@@ -1172,7 +1205,7 @@ export class Menus {
   }
   results(rows, o) {
     const a = this.a,
-      me = a.net.on ? a.net.me : 'me',
+      me = o.me || 'me',
       c = o.champ,
       out = rows.some(r => r.out),
       lead = rows[0]?.t || 0;
@@ -1180,6 +1213,10 @@ export class Menus {
     $('eSub').textContent =
       `${o.track.d.name}${o.track.rev ? ' al contrario' : ''}. Premio ${a.yen(o.prize)}` +
       `${o.fame ? ` e ${pt(o.fame)} di fama` : ''}.${o.note ? ' ' + o.note : ''}`;
+    if (o.lone)
+      $('eSub').textContent = o.cut
+        ? `${o.track.d.name}. ${o.lone} Questa è la classifica in quel momento, senza premi.`
+        : `${$('eSub').textContent} ${o.lone}`;
     if (o.mode === 'furia') {
       const m = furyMedal(rows.find(r => r.id === me)?.pts || 0, a.G.cfg.diff);
       $('eTitle').textContent = m ? `${{ oro: 'Oro!', argento: 'Argento', bronzo: 'Bronzo' }[m]}` : 'Niente medaglia';
@@ -1218,7 +1255,7 @@ export class Menus {
                         ? 'ultimo rimasto'
                         : 'ancora in gara'
                     : r.pos === 1
-                      ? clock(r.t)
+                      ? (r.est ? 'circa ' : '') + clock(r.t)
                       : (r.est ? 'circa ' : '') + '+' + Math.max(0, r.t - lead).toFixed(2)) +
                   `</td><td>${c ? '+' + (POINTS[r.pos - 1] || 0) : r.best ? clock(r.best) : ''}</td></tr>`
               )
@@ -1247,8 +1284,9 @@ export class Menus {
         a.sound.ui('done');
       }
     }
+    if (o.lone) next = 'Riapri la stanza';
     $('eNext').textContent = next;
-    $('eMenu').textContent = a.net.on ? 'Esci dalla stanza' : c ? 'Abbandona' : a.special() ? 'Torna alla carriera' : 'Cambia gara';
+    $('eMenu').textContent = a.net.on || o.lone ? 'Esci dalla stanza' : c ? 'Abbandona' : a.special() ? 'Torna alla carriera' : 'Cambia gara';
     $('results').hidden = false;
     $('eNext').focus({ preventScroll: true });
   }

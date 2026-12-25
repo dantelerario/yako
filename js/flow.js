@@ -212,6 +212,7 @@ export function clearRun() {
   U.uCount.value = -1;
   G.race = null;
   G.over = false;
+  G.seated = true;
   G.jailed = 0;
   my.heist = null;
   $('tags').textContent = '';

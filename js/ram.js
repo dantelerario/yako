@@ -16,7 +16,8 @@ export class Ram {
   // mine: chi guida davvero su questo schermo
   start(race, save, mine) {
     // nei duelli e nelle prove a punti conta solo la guida
-    this.race = ['gara', 'campionato', 'inseguimento', 'furia', 'streetx'].includes(race.mode) || ['ko', 'prima'].includes(race.o.lesson?.k) ? race : null;
+    this.race =
+      ['gara', 'campionato', 'inseguimento', 'furia', 'streetx'].includes(race.mode) || ['ko', 'prima'].includes(race.o.lesson?.k) ? race : null;
     this.mine = mine;
     this.k = gift.pugno(save);
     this.trap = null; // quella dell'altra gara non deve colpire in questa

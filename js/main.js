@@ -31,12 +31,13 @@ import { IdealLine } from './line.js';
 import { Menus } from './menus.js';
 import { Motes } from './motes.js';
 import { Nav } from './nav.js';
-import { follow, pack } from './net.js';
+import { follow } from './net.js';
 import { PHRASES, heistEnd, hostStart, phrase } from './online.js';
 import { People } from './people.js';
 import { Photo } from './photo.js';
 import { BODY } from './player.js';
 import { Post } from './post.js';
+import { pickUp } from './rejoin.js';
 import { draw, emitSpray } from './render.js';
 import { Clip, give } from './replay.js';
 import { Gates, spots } from './roam.js';
@@ -46,7 +47,7 @@ import { Screens } from './screens.js';
 import { U } from './shaders.js';
 import { Shell } from './shell.js';
 import { SHOTS } from './shots.js';
-import { listen } from './signals.js';
+import { broadcast, listen } from './signals.js';
 import * as Sky from './sky.js';
 import { TRACKS as SONGS } from './songs.js';
 import {
@@ -102,7 +103,6 @@ bind(save.set);
 player.up = save.up;
 player.setKind(save.car);
 let atlas = null;
-let sendT = 0;
 let lastHorn = 0;
 async function boot(hot) {
   if (hot && hot.save) merge(hot.save);
@@ -222,7 +222,8 @@ async function boot(hot) {
   my.menus.show('home');
   const code = location.hash.slice(1).toUpperCase(),
     gift = fromHash(location.hash);
-  if (gift && openDare(gift)) history.replaceState(null, '', location.pathname + location.search);
+  if (!hot && pickUp()) history.replaceState(null, '', location.pathname + location.search);
+  else if (gift && openDare(gift)) history.replaceState(null, '', location.pathname + location.search);
   else if (/^[A-Z0-9]{4}$/.test(code)) my.menus.invite(code);
   else if (!G.touch) $('modes').querySelector('button').focus({ preventScroll: true });
   if (!hot && !code && !save.intro) welcome();
@@ -551,7 +552,7 @@ function wire() {
   });
   addEventListener('pagehide', () => {
     store();
-    if (net.on) net.leave();
+    if (net.on) net.leave(true);
   });
   document.addEventListener('visibilitychange', () => {
     behind(document.hidden && net.on);
@@ -854,37 +855,7 @@ function sim(dt) {
       }
     }
   } else if (my.tv) my.tv.update(G.time, my.spray, null);
-  if (net.on && on) {
-    sendT -= dt;
-    if (sendT <= 0) {
-      sendT = 0.05;
-      const t = G.race ? G.race.time : net.now() / 1000;
-      if (net.role === 'host') {
-        const a = [],
-          add = (id, v, r) => {
-            if (v.remote) {
-              if (v.net) a.push([id, v.net.d, v.net.t]);
-            } else a.push([id, pack(v, r), t]);
-          };
-        if (G.race)
-          for (const r of G.race.racers) {
-            if (!r.out) add(r.id, r.v, r);
-          }
-        else {
-          add(net.me, player);
-          for (const [id, q] of mates) add(id, q.v);
-        }
-        net.state(null, t, a);
-      } else
-        net.state(
-          pack(
-            player,
-            G.race?.racers.find(r => r.v === player)
-          ),
-          t
-        );
-    }
-  }
+  if (net.on && on) broadcast(dt);
   const F = S === 'city' ? player : focus;
   if (S === 'menu') {
     focus.pos.copy(my.views[0].cam.position);

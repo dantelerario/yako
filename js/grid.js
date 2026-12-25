@@ -12,6 +12,7 @@ import { RaceHud } from './hud.js';
 import { randomSkin } from './livery.js';
 import { cleanName } from './net.js';
 import { BOSSES, Race, clock, rivals } from './race.js';
+import { resume } from './rejoin.js';
 import { NEONS, PAINTS, ghostKey, profile, save, sigOf } from './save.js';
 import { lesson } from './school.js';
 import { raceSong } from './score.js';
@@ -240,6 +241,7 @@ export function startRace(c) {
         }[c.mode] || T.d.sub,
         5200
       );
+    if (c.again) return resume(race, c.again);
     const had = save.tips.gara;
     tip(c.mode);
     if (had && tape.max && !c.lesson) tip('nastro');

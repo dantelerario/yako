@@ -17,6 +17,7 @@ Uso, dalla radice del repo:
   python3 tools/prova.py pad         gamepad e frecce nei menu, Start apre e chiude la pausa
   python3 tools/prova.py telefono    sovrapposizioni fra tasti e scritte su tre schermi
   python3 tools/prova.py online      tre giocatori in una stanza vera, su un server PeerJS locale
+  python3 tools/prova.py rientro     chi cade o ricarica rientra in gara; l'host se ne va e la stanza si riapre
   python3 tools/prova.py musica      nodi audio vivi dopo 5 minuti di Cronometro in montagna, scelta dei brani (MINUTI=1 accorcia)
   python3 tools/prova.py prima       la prima corsa guidata, su computer e telefono
   python3 tools/prova.py tasti       cambiare i tasti, usarli in gara, rimetterli
@@ -211,6 +212,28 @@ def online(b, u):
         print('errori', [e for g in s.g for e in g.errori][:5])
     finally: s.chiudi()
 
+# chi cade rientra, chi crea la stanza se ne va: dieci situazioni, una dopo l'altra, con la stessa stanza finché c'è
+MIA = "()=>{const Y=YAKO,R=Y.G.race,r=R&&R.racers.find(r=>r.v===Y.player);return r?{t:+R.time.toFixed(1),giro:r.lap,metri:Math.round(r.prog),turbo:+r.v.boost.toFixed(2),posto:r.pos,seduto:Y.G.seated}:null}"
+SUA = "i=>{const R=YAKO.G.race,r=R&&R.racers.find(r=>r.id===i);return r?{t:+R.time.toFixed(1),giro:r.lap,metri:Math.round(r.prog),pc:r.isAI,lontano:r.v.remote}:null}"
+def rientro(b, u):
+    s = Stanza(b, u, [('Aiko', 'kuroi'), ('Beni', 'bus'), ('Chiyo', 'zero')], 2); a, be, c = s.g; vai = dict(track='denki', laps=4, mode='gara', diff='media', ai=5, cars='classe', rev=False)
+    try:
+        s.via(**vai); io = be.evaluate('YAKO.net.me'); be.wait_for_function('YAKO.G.race.time>22', timeout=120000); print('1. prima di ricaricare  ', be.evaluate(MIA)); be.reload(); time.sleep(1.5); print('   intanto, dall’host   ', a.evaluate(SUA, io))
+        be.wait_for_function('self.YAKO&&YAKO.G.race&&YAKO.G.seated&&YAKO.net.me', timeout=120000); be.evaluate(CORRI); print('   rientrato            ', be.evaluate(MIA), 'stesso posto', be.evaluate('YAKO.net.me') == io, 'classe', be.evaluate('YAKO.player.S.v.toFixed(2)')); time.sleep(3)
+        print('   3 s dopo: lui', be.evaluate(MIA), '\n     host lo vede', a.evaluate(SUA, io), '\n     Chiyo lo vede', c.evaluate(SUA, io))
+        be.evaluate('()=>{YAKO.net.c.close()}'); time.sleep(.4); print('2. collegamento caduto: riquadro', be.is_visible('#again'), be.inner_text('#againS'), a.evaluate(SUA, io)); be.wait_for_function('YAKO.net.on&&YAKO.G.race&&YAKO.G.seated&&!YAKO.G.paused&&document.getElementById("again").hidden', timeout=60000); time.sleep(2); print('   rientrato            ', be.evaluate(MIA), a.evaluate(SUA, io))
+        c3 = c.evaluate('YAKO.net.me'); c.evaluate("()=>{clearInterval(self.__giro);self.__giro=null;const n=YAKO.net;n.__s=n.c.send;n.c.send=()=>{}}"); time.sleep(4); print('3. pagina congelata: guida il computer', a.evaluate(SUA, c3)); c.evaluate("()=>{YAKO.net.c.send=YAKO.net.__s}"); c.evaluate(CORRI); time.sleep(2); print('   si risveglia         ', c.evaluate(MIA), a.evaluate(SUA, c3))
+        if be.evaluate('YAKO.G.over'): print('gara finita troppo presto')
+        a.close(); s.g = [be, c]; be.wait_for_selector('#results:not([hidden])', timeout=60000); c.wait_for_selector('#results:not([hidden])', timeout=60000)
+        for g in s.g: print('4. l’host se ne va:', g.inner_text('#eTitle'), '|', g.inner_text('#eSub'), '|', g.inner_text('#eNext'), '|', g.evaluate('()=>[...document.querySelectorAll("#rTable tr")].map(e=>e.textContent.slice(0,22))'))
+        be.click('#eNext'); c.click('#eNext'); [g.wait_for_function('YAKO.net.on&&YAKO.menus.cur==="lobby"', timeout=60000) for g in s.g]; time.sleep(1.5); print('5. riaperta:', [g.evaluate('()=>[YAKO.net.role,YAKO.net.code,YAKO.net.players.map(p=>p.name),YAKO.net.set.track,YAKO.net.set.laps,YAKO.net.set.cars]') for g in s.g])
+        h = next(g for g in s.g if g.evaluate('YAKO.net.role') == 'host'); o = next(g for g in s.g if g is not h); s.g = [h, o]; s.via(**{**vai, 'laps': 1}); h.wait_for_function('YAKO.G.over', timeout=120000); o.wait_for_function('YAKO.G.over', timeout=120000); print('6. nella stanza nuova si corre: arrivati', o.inner_text('#eTitle'))
+        h.close(); time.sleep(1.5); print('7. host via a classifica aperta:', o.inner_text('#eNext'), '|', o.inner_text('#eSub')[-60:]); o.click('#eMenu'); time.sleep(1.5); print('   esce:', o.evaluate('[YAKO.G.state,YAKO.menus.cur,YAKO.net.on,localStorage.getItem("yako.seat")]')); s.g = [o]
+        o.evaluate('()=>YAKO.menus.host()'); o.wait_for_function('YAKO.net.role==="host"&&YAKO.net.code'); s.codice = o.evaluate('YAKO.net.code'); n = s.entra(('Dai', 'mame')); s.siedi(n); s.g.append(n); time.sleep(1); n.reload(); n.wait_for_function('self.YAKO&&YAKO.net&&YAKO.net.on&&YAKO.menus.cur==="lobby"', timeout=60000); time.sleep(.5); print('8. ricaricato in stanza:', n.evaluate('YAKO.net.players.map(p=>p.name)'))
+        n.evaluate('()=>YAKO.menus.back()'); time.sleep(.6); print('9. esce da solo: posti tenuti', o.evaluate('YAKO.net.seats.size'), 'giocatori', o.evaluate('YAKO.net.players.length'), 'da riprendere', n.evaluate('localStorage.getItem("yako.seat")'))
+        o.reload(); o.wait_for_function('self.YAKO&&YAKO.G.state==="menu"', timeout=60000); time.sleep(1); print('10. l’host ricarica:', o.inner_text('#eTitle'), '|', o.inner_text('#eSub')); print('errori', [e for g in (o, n) for e in g.errori][:6])
+    finally: s.chiudi()
+
 # ---- musica: nodi audio vivi (creati e non ancora staccati), scelta dei brani, reazioni alla gara
 CONTA = """{const P=BaseAudioContext.prototype;self.__vivi=0;for(const k of Object.getOwnPropertyNames(P))if(/^create(Gain|Osc|Biquad|BufferSource|Stereo|Delay|Conv|Wave|Dyn|Const)/.test(k)){
 const f=P[k];P[k]=function(...a){const n=f.apply(this,a);n.__v=1;self.__vivi++;return n}}const d=AudioNode.prototype.disconnect;AudioNode.prototype.disconnect=function(...a){if(!a.length&&this.__v){this.__v=0;self.__vivi--}return d.apply(this,a)}}"""
@@ -261,6 +284,6 @@ def telefono(b, u):
             print(w, h, k, g.evaluate('''()=>{const R=[...document.querySelectorAll('#touch button,#touch .leva,#hud .box,#hud>*')].filter(e=>e.offsetParent!==null&&getComputedStyle(e).opacity>0.05&&(e.textContent.trim()||e.tagName==='CANVAS')&&e.getBoundingClientRect().width>4).map(e=>[e.id||e.className||e.dataset.press,e.getBoundingClientRect(),e]),o=[];for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){if(R[i][2].contains(R[j][2])||R[j][2].contains(R[i][2]))continue;const a=R[i][1],c=R[j][1],w=Math.min(a.right,c.right)-Math.max(a.left,c.left),h=Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top);if(w>6&&h>6)o.push([R[i][0],R[j][0],Math.round(w),Math.round(h)])}return o}'''))
 
 if __name__ == '__main__':
-    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono, online, musica, prima, tasti, salvataggi)}
+    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono, online, rientro, musica, prima, tasti, salvataggi)}
     if len(sys.argv) < 2 or sys.argv[1] not in P: sys.exit(__doc__)
     with sync_playwright() as p: b = p.chromium.launch(executable_path=CHROME, args=ARGS); P[sys.argv[1]](b, servi()); b.close()

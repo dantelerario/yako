@@ -44,7 +44,9 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 
 ## Giocare online
 
-Chi apre la stanza riceve un codice e un link da mandare agli altri, sceglie pista e modalità e fa partire la gara. Deve tenere aperta la scheda: se la chiude, la stanza finisce.
+Chi apre la stanza riceve un codice e un link da mandare agli altri, sceglie pista e modalità e fa partire la gara. Deve tenere aperta la scheda: se la chiude, gli altri vedono la classifica e con un tocco riaprono una stanza con le stesse impostazioni.
+
+Chi cade o ricarica la pagina ha un minuto per rientrare nella gara in corso e riprendersi la sua auto. Intanto la guida il computer.
 
 I browser si collegano direttamente fra loro (WebRTC). Per trovarsi usano il server pubblico gratuito di [PeerJS](https://peerjs.com). Su alcune reti aziendali o molto chiuse il collegamento può non riuscire.
 
@@ -135,6 +137,7 @@ npx serve .
 | `js/heist.js`, `js/dare.js` | guardie e ladri online, sfida via link |
 | `js/tuning.js`, `js/cover.js` | elaborazioni, voto, copertine |
 | `js/net.js`, `js/signals.js` | stanze e sincronizzazione online; messaggi che arrivano dagli altri |
+| `js/rejoin.js` | chi cade rientra in gara; la stanza rimasta senza host si riapre |
 | `js/classes.js` | classi C, B, A, S, officina in gara, messa a punto delle auto |
 | `js/vehicles.js`, `js/cars.js`, `js/fleet.js`, `js/player.js` | numeri, modelli e dinamica di guida dei mezzi |
 | `js/layout.js`, `js/city.js`, `js/bag.js`, `js/config.js` | pianta della città, edifici, insegne, quartieri, qualità grafica |
