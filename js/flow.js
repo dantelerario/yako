@@ -59,6 +59,10 @@ export function pads(v) {
 }
 // tasto indietro del telefono: vero se resta nel gioco
 export function goBack() {
+  if (!$('cover').hidden) {
+    $('kOk').click();
+    return true;
+  }
   if (G.photo) {
     closePhoto();
     return true;

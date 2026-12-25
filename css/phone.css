@@ -595,9 +595,12 @@ html.touch #touch.on {
 .touch #heat u {
   height: 5px;
 }
+/* il nome del quartiere sta sotto il contachilometri, a sinistra dei tasti in alto */
 .touch #zone {
-  right: var(--sr);
-  top: calc(var(--st) + 104px);
+  right: calc(var(--sr) + 104px);
+  top: calc(var(--st) + 50px);
+  max-width: 156px;
+  text-align: right;
 }
 .touch #zJp {
   font-size: 34px;
@@ -641,8 +644,8 @@ html.touch #touch.on {
 .touch #sWho {
   font-size: 13px;
 }
-.touch #sLine,
-.touch .racing #sLine {
+.touch #sText,
+.touch .racing #sText {
   font-size: 14px;
   line-height: 1.25;
 }
@@ -680,6 +683,16 @@ html.touch #touch.on {
   .touch :not(.racing) > #mission.show ~ #say {
     display: none;
   }
+  /* schermo basso: in alto non c'è più posto, il quartiere va in fondo fra i due pollici */
+  .touch #zone {
+    top: auto;
+    bottom: calc(var(--sb) + 2px);
+    left: calc(var(--sl) + 3.2 * var(--u));
+    right: calc(var(--sr) + 4.1 * var(--u));
+    max-width: none;
+    justify-items: center;
+    text-align: center;
+  }
 }
 @media (orientation: portrait) {
   .touch #dash,
@@ -708,15 +721,21 @@ html.touch #touch.on {
     grid-column: 1/-1;
     margin-top: 50px;
   }
+  .touch #hud {
+    --mt: 56px; /* dove comincia la mappa piccola: più in basso quando sopra c'è la fama */
+  }
+  .touch #hud:has(#fame:not([hidden])) {
+    --mt: 82px;
+  }
   .touch #mission,
   .touch #duel,
   .touch #trial {
     left: var(--sl);
     right: var(--sr);
-    top: calc(var(--st) + var(--m) + 66px);
+    top: calc(var(--st) + var(--m) + var(--mt) + 10px);
   }
   .touch #duel:not([hidden]) ~ #trial {
-    top: calc(var(--st) + var(--m) + 116px);
+    top: calc(var(--st) + var(--m) + var(--mt) + 60px);
   }
   .touch #heat {
     left: auto;
@@ -724,12 +743,17 @@ html.touch #touch.on {
     top: calc(var(--st) + 104px);
   }
   .touch #zone {
-    top: calc(var(--st) + 170px);
+    right: var(--sr);
+    top: calc(var(--st) + 102px);
+    max-width: calc(100vw - var(--m) - 40px);
+  }
+  .touch #heat:not([hidden]) ~ #zone {
+    top: calc(var(--st) + var(--m) + 210px);
   }
   .touch #toasts,
   .touch :not(.racing) > #mission.show ~ #toasts,
   .touch #duel:not([hidden]) ~ #toasts {
-    top: calc(var(--st) + var(--m) + 172px);
+    top: calc(var(--st) + var(--m) + var(--mt) + 116px);
     max-width: 92vw;
   }
   .touch .rh .ch {
@@ -1098,7 +1122,13 @@ html.touch #race.more #rOpts {
 @media (orientation: portrait) {
   html.touch #race:not([hidden]) {
     grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
-    grid-template-areas: 'head head head head' 'modes modes modes modes' 'note note note note' 'tracks tracks tracks tracks' 'car car car car' 'more more go go';
+    grid-template-areas:
+      'head head head head'
+      'modes modes modes modes'
+      'note note note note'
+      'tracks tracks tracks tracks'
+      'car car car car'
+      'more more go go';
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
     gap: 0 10px;
   }
@@ -1442,4 +1472,16 @@ html.touch #cover .acts {
   html.touch .jobs em {
     font-size: 14px;
   }
+}
+
+.touch .racing #zone {
+  display: none;
+}
+/* in gara tempo e giro stanno in alto a sinistra: la sfumatura li segue */
+.touch .rh::before {
+  right: auto;
+  left: 0;
+  width: min(420px, 74vw);
+  height: 120px;
+  background: radial-gradient(farthest-side at 0 0, rgba(6, 7, 12, 0.78), rgba(6, 7, 12, 0.5) 45%, transparent);
 }

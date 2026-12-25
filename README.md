@@ -69,6 +69,8 @@ I browser si collegano direttamente fra loro (WebRTC). Per trovarsi usano il ser
 
 In due sullo stesso PC: il primo usa `W A S D`, `Spazio`, `Shift` sinistro, `E` e `Q`; il secondo le frecce, `Invio` per il turbo, `Shift` destro per il freno a mano, il tasto alla sua sinistra per la marcia e `.` per le trappole. Funzionano anche i gamepad.
 
+Col gamepad: levetta sinistra per sterzare, `RT` gas, `LT` freno, `A` freno a mano, `X` o `RB` turbo, `LB` marcia, `B` trappole, `Y` visuale. Nei menu ci si sposta con croce, levetta o frecce della tastiera, `A` o `Invio` conferma, `B` o `Esc` torna indietro, `Start` apre e chiude la pausa.
+
 ## Sul telefono
 
 Si apre lo stesso link. Alla prima gara si sceglie come sterzare:
@@ -89,12 +91,23 @@ Non c'è build. Serve solo un server statico, perché i moduli JavaScript non si
 npx serve .
 ```
 
+## Prove
+
+`tools/prova.py` apre il gioco in Chrome senza finestra e lo misura: avvio, modalità, difficoltà, auto, memoria, terreno, menu, gamepad, telefono. Le istruzioni sono in testa al file.
+
 ## Struttura
 
 | File | Contenuto |
 | --- | --- |
-| `js/main.js` | avvio, stati di gioco, visuali, ciclo di simulazione e disegno, salvataggi |
-| `js/menus.js`, `js/hud.js`, `js/input.js` | menu, garage e stanza online, quadro strumenti, comandi |
+| `js/main.js` | avvio, comandi, ciclo di simulazione e disegno |
+| `js/state.js`, `js/save.js` | stato condiviso fra i moduli, salvataggio |
+| `js/flow.js`, `js/grid.js` | passaggi fra menu, gara e città, pausa; avvio di una gara |
+| `js/events.js`, `js/finale.js` | giri, trappole, speronate e consigli in gara; premi e fine gara |
+| `js/town.js`, `js/autopilot.js` | mestieri, rivali, zone e fisica in città; pilota automatico |
+| `js/cops.js`, `js/den.js`, `js/film.js`, `js/online.js` | polizia vista da chi guida; covi e viaggi; foto, copertine e replay; partite in rete |
+| `js/cameras.js`, `js/shots.js`, `js/render.js` | visuali di guida, inquadrature dei menu, disegno di un fotogramma |
+| `js/menus.js`, `js/hud.js`, `js/input.js`, `js/nav.js` | menu, garage e stanza online, quadro strumenti, comandi, menu con frecce e gamepad |
+| `js/diag.js` | diagnostica: fotogrammi, risoluzione, triangoli dell'ultimo minuto |
 | `js/touch.js`, `js/shell.js`, `css/phone.css` | comandi a sfioramento, schermo intero e installazione, aspetto sul telefono |
 | `css/motion.css` | animazioni di menu, conto alla rovescia, posizione e cambi di scena |
 | `sw.js`, `manifest.webmanifest` | gioco senza rete e icona sulla schermata Home |

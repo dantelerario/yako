@@ -52,7 +52,9 @@ law.cb = {
       save.tips.velox = 1;
       my.hud.say(
         'Consiglio',
-        `Gli autovelox scattano sopra i ${LIMIT} e agli incroci col palo giallo c’è la telecamera. Sulla mappa sono i punti gialli. Troppe multe di fila e arriva la polizia.`,
+        `Gli autovelox scattano sopra i ${LIMIT}` +
+          ` e agli incroci col palo giallo c’è la telecamera. Sulla mappa sono i punti gialli. Troppe multe di fila e arriva la ` +
+          `polizia.`,
         10000
       );
     }
@@ -214,7 +216,8 @@ police.cb = {
     if (!was) {
       my.hud.say(
         'Centrale di polizia',
-        `A tutte le volanti: ${vehicle(save.car).name} in fuga ${zoneName()}. ${police.stats.peds ? 'Ha investito un passante.' : 'Troppe infrazioni, fermatelo.'}`,
+        `A tutte le volanti: ${vehicle(save.car).name} in fuga ${zoneName()}. ` +
+          `${police.stats.peds ? 'Ha investito un passante.' : 'Troppe infrazioni, fermatelo.'}`,
         6500
       );
       if (!save.tips.cops) {

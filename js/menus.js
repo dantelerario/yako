@@ -9,6 +9,7 @@ import { PATTERN, FINISH, TINTS, PLAIN, cost as skinCost, owns } from './livery.
 import { gift } from './fame.js';
 import { furyMedal } from './ram.js';
 import { PARTS, KEYS, cleanSig, level, withPart, grade, COVERS } from './tuning.js';
+import { copyText } from './diag.js';
 
 const $ = id => document.getElementById(id),
   css = c => '#' + (c >>> 0).toString(16).padStart(6, '0'),
@@ -355,6 +356,10 @@ export class Menus {
       $('lVib').hidden = !navigator.vibrate;
       $('sMute').hidden = !/iP(hone|ad|od)/.test(navigator.userAgent);
     }
+    $('dCopy').onclick = async () => {
+      const ok = await copyText($('dText').textContent, $('dText'));
+      $('dMsg').textContent = ok ? 'Copiato: ora puoi incollarlo in chat.' : 'Copia non permessa: seleziona il testo e copialo a mano.';
+    };
     $('bReset').onclick = () => api.reset();
     $('bRadio').onclick = () => {
       $('bRadio').textContent = api.radio();
@@ -594,7 +599,16 @@ export class Menus {
                   : b
                     ? `Record ${clock(b.t)}`
                     : '';
-        return `<button data-t="${t.id}" aria-pressed="${t.id === sel}"><canvas width="172" height="172"></canvas><span>${t.jp}</span><b>${t.name}</b><small>${t.land ? `${(getTrack(t.id).len / 1000).toFixed(1).replace('.', ',')} km, ↕ ${rise(t.id)} m` : t.dist ? `${t.dist} metri` : DISTRICTS[t.key].name}, ${['facile', 'media', 'tosta'][t.stars - 1]}${rec ? `<br>${rec}` : ''}</small></button>`;
+        return (
+          `<button data-t="${t.id}" aria-pressed="${t.id === sel}"><canvas width="172" height="172"></canvas><span>${t.jp}` +
+          `</span><b>${t.name}</b><small>` +
+          (t.land
+            ? `${(getTrack(t.id).len / 1000).toFixed(1).replace('.', ',')} km, ↕ ${rise(t.id)} m`
+            : t.dist
+              ? `${t.dist} metri`
+              : DISTRICTS[t.key].name) +
+          `, ${['facile', 'media', 'tosta'][t.stars - 1]}${rec ? `<br>${rec}` : ''}</small></button>`
+        );
       },
       all = tracksFor(mode),
       G = [
@@ -632,13 +646,19 @@ export class Menus {
     if (cup)
       $('rTracks').innerHTML = a.CUPS.map(
         c =>
-          `<button data-c="${c.id}" aria-pressed="${c.id === this.cup}" style="grid-template-columns:1fr"><span>${c.jp}</span><b>${c.name}</b><small>${c.tracks.length} gare: ${c.tracks.map(t => TRACKS.find(q => q.id === t).name).join(', ')}${S.cups[c.id] ? `<br>Miglior risultato: ${S.cups[c.id]}° posto` : ''}</small></button>`
+          `<button data-c="${c.id}" aria-pressed="${c.id === this.cup}" style="grid-template-columns:1fr"><span>${c.jp}</span><b>` +
+          `${c.name}</b><small>${c.tracks.length} gare: ${c.tracks.map(t => TRACKS.find(q => q.id === t).name).join(', ')}` +
+          `${S.cups[c.id] ? `<br>Miglior risultato: ${S.cups[c.id]}° posto` : ''}</small></button>`
       ).join('');
     else this.cards($('rTracks'), s.track, s.mode);
     const t = TRACKS.find(q => q.id === s.track);
     $('rNote').textContent = cup
       ? NOTE.campionato
-      : `${a.G.touch && s.mode === 'accelerazione' ? 'Un rettilineo, quattro corsie, gas e cambio in mano a te: tocca Marcia appena compare rossa.' : NOTE[s.mode]} ${t.name}: ${t.sub}`;
+      : `` +
+        (a.G.touch && s.mode === 'accelerazione'
+          ? 'Un rettilineo, quattro corsie, gas e cambio in mano a te: tocca Marcia appena compare rossa.'
+          : NOTE[s.mode]) +
+        ` ${t.name}: ${t.sub}`;
     {
       const L = s.mode === 'cronometro' && !this.split ? a.lapLink(s.track, this.rev) : null;
       $('rDare').hidden = !L;
@@ -679,7 +699,10 @@ export class Menus {
     const cx = $('cList').scrollLeft;
     $('cList').innerHTML = VEHICLES.map(q => {
       const o = S.own.includes(q.id);
-      return `<button data-v="${q.id}" class="${o ? 'own' : ''}" aria-pressed="${q.id === v.id}"><b>${q.name}</b><small>${q.id === S[slot] ? 'In uso' : o ? 'Tua' : a.yen(q.price)}</small></button>`;
+      return (
+        `<button data-v="${q.id}" class="${o ? 'own' : ''}" aria-pressed="${q.id === v.id}"><b>${q.name}</b><small>` +
+        `${q.id === S[slot] ? 'In uso' : o ? 'Tua' : a.yen(q.price)}</small></button>`
+      );
     }).join('');
     {
       const c = own ? this.fixCost(v.id) : 0;
@@ -731,7 +754,11 @@ export class Menus {
               .slice(1)
               .map(([n, c], i) => {
                 const o = i === 0 || has.includes(k + i);
-                return `<button data-p="${k}" data-n="${i}" class="${o ? 'own' : ''}${t && t.k === k && t.n === i ? ' try' : ''}" aria-pressed="${level(sig, k) === i}">${n}<small>${level(sig, k) === i ? 'Montato' : o ? 'Tuo' : a.yen(c)}</small></button>`;
+                return (
+                  `<button data-p="${k}" data-n="${i}" class="${o ? 'own' : ''}${t && t.k === k && t.n === i ? ' try' : ''}` +
+                  `" aria-pressed="${level(sig, k) === i}">${n}<small>${level(sig, k) === i ? 'Montato' : o ? 'Tuo' : a.yen(c)}` +
+                  `</small></button>`
+                );
               })
               .join('')}</div></div>`
         )
@@ -752,7 +779,10 @@ export class Menus {
       .map(([k, [n, d]]) => {
         const l = S.up[k],
           c = a.COST[l];
-        return `<div class="up"><span>${n} ${'●'.repeat(l)}${'○'.repeat(3 - l)}</span><small>${d}</small><button data-k="${k}" ${c === undefined || S.yen < c ? 'disabled' : ''}>${c === undefined ? 'Al massimo' : a.yen(c)}</button></div>`;
+        return (
+          `<div class="up"><span>${n} ${'●'.repeat(l)}${'○'.repeat(3 - l)}</span><small>${d}</small><button data-k="${k}" ` +
+          `${c === undefined || S.yen < c ? 'disabled' : ''}>${c === undefined ? 'Al massimo' : a.yen(c)}</button></div>`
+        );
       })
       .join('');
   }
@@ -771,10 +801,27 @@ export class Menus {
       L.map(([n, c, how], q) => {
         const o = owns(S, k, q),
           T = t && t.k === k && t.n === q;
-        return `<button data-k="${k}" data-n="${q}" class="${o ? 'own' : ''}${T ? ' try' : ''}" aria-pressed="${cur[i] === q}"${c < 0 && !o ? ' disabled' : ''}>${n}<small>${cur[i] === q ? 'In uso' : o ? 'Tua' : c < 0 ? how : a.yen(skinCost(L, q, S))}</small></button>`;
+        return (
+          `<button data-k="${k}" data-n="${q}" class="${o ? 'own' : ''}${T ? ' try' : ''}" aria-pressed="${cur[i] === q}"` +
+          `${c < 0 && !o ? ' disabled' : ''}>${n}<small>` +
+          `${cur[i] === q ? 'In uso' : o ? 'Tua' : c < 0 ? how : a.yen(skinCost(L, q, S))}</small></button>`
+        );
       }).join('');
     $('gSkin').innerHTML =
-      `<div class="swf">${row('f', FINISH, 1)}</div><div class="swf">${row('p', PATTERN, 0)}</div>${now[0] ? `<div class="sw" aria-label="Secondo colore">${TINTS.map(c => `<button data-c="${c}" style="background:${css(c)}" aria-label="Secondo colore" aria-pressed="${now[2] === c}"></button>`).join('')}</div>` : ''}${t ? `<div class="acts" style="margin-bottom:14px"><button class="go" data-buy="1"${S.yen < skinCost(t.k === 'p' ? PATTERN : FINISH, t.n, S) ? ' disabled' : ''}>Vernicia, ${a.yen(skinCost(t.k === 'p' ? PATTERN : FINISH, t.n, S))}</button><button class="alt" data-no="1">Lascia stare</button></div>` : ''}`;
+      `<div class="swf">${row('f', FINISH, 1)}</div><div class="swf">${row('p', PATTERN, 0)}</div>` +
+      (now[0]
+        ? `<div class="sw" aria-label="Secondo colore">` +
+          TINTS.map(
+            c => `<button data-c="${c}" style="background:${css(c)}" aria-label="Secondo colore" aria-pressed="${now[2] === c}">` + `</button>`
+          ).join('') +
+          `</div>`
+        : '') +
+      (t
+        ? `<div class="acts" style="margin-bottom:14px"><button class="go" data-buy="1"` +
+          `${S.yen < skinCost(t.k === 'p' ? PATTERN : FINISH, t.n, S) ? ' disabled' : ''}>Vernicia, ` +
+          `${a.yen(skinCost(t.k === 'p' ? PATTERN : FINISH, t.n, S))}` +
+          `</button><button class="alt" data-no="1">Lascia stare</button></div>`
+        : '');
   }
   skin(d) {
     const a = this.a,
@@ -853,6 +900,8 @@ export class Menus {
     $('sQual').value = s.q;
     $('sTop').value = s.top;
     $('sFps').textContent = a.info();
+    $('dText').textContent = a.diag();
+    $('dMsg').textContent = '';
     for (const b of $('tKind').children) b.setAttribute('aria-pressed', b.dataset.w === (s.steer || 'leva'));
     $('tGas').checked = s.gas !== false;
     $('sAid').value = String(s.aid);
@@ -963,7 +1012,8 @@ export class Menus {
     $('lCrew').innerHTML = n.players
       .map(
         (p, i) =>
-          `<li><i style="background:${css(p.paint)};box-shadow:0 0 10px ${css(p.neon)}"></i><b>${esc(p.name)}${p.id === n.me ? ' (tu)' : ''}</b><span>${esc(vehicle(p.veh).name)}${i === 0 ? ', host' : ''}</span></li>`
+          `<li><i style="background:${css(p.paint)};box-shadow:0 0 10px ${css(p.neon)}"></i><b>${esc(p.name)}` +
+          `${p.id === n.me ? ' (tu)' : ''}</b><span>${esc(vehicle(p.veh).name)}${i === 0 ? ', host' : ''}</span></li>`
       )
       .join('');
     $('lNote').textContent = host
@@ -1081,7 +1131,8 @@ export class Menus {
       lead = rows[0]?.t || 0;
     $('eTitle').textContent = o.pos === 1 ? 'Hai vinto!' : `${o.pos}° posto`;
     $('eSub').textContent =
-      `${o.track.d.name}${o.track.rev ? ' al contrario' : ''}. Premio ${a.yen(o.prize)}${o.fame ? ` e ${pt(o.fame)} di fama` : ''}.${o.note ? ' ' + o.note : ''}`;
+      `${o.track.d.name}${o.track.rev ? ' al contrario' : ''}. Premio ${a.yen(o.prize)}` +
+      `${o.fame ? ` e ${pt(o.fame)} di fama` : ''}.${o.note ? ' ' + o.note : ''}`;
     if (o.mode === 'furia') {
       const m = furyMedal(rows.find(r => r.id === me)?.pts || 0, a.G.cfg.diff);
       $('eTitle').textContent = m ? `${{ oro: 'Oro!', argento: 'Argento', bronzo: 'Bronzo' }[m]}` : 'Niente medaglia';
@@ -1093,20 +1144,36 @@ export class Menus {
         ? rows
             .map(
               r =>
-                `<tr class="${r.id === me || r.id === 'me2' ? 'me' : ''}"><td>${r.pos}</td><td>${esc(r.name)}<small>${esc(vehicle(r.veh).name)}</small></td><td>${r.pts} ${r.ai ? (r.pts === 1 ? 'colpo riuscito' : 'colpi riusciti') : 'fuori'}</td></tr>`
+                `<tr class="${r.id === me || r.id === 'me2' ? 'me' : ''}"><td>${r.pos}</td><td>${esc(r.name)}<small>` +
+                `${esc(vehicle(r.veh).name)}</small></td><td>${r.pts} ` +
+                `${r.ai ? (r.pts === 1 ? 'colpo riuscito' : 'colpi riusciti') : 'fuori'}</td></tr>`
             )
             .join('')
         : M === 'derapata' || M === 'accelerazione'
           ? rows
               .map(
                 r =>
-                  `<tr class="${r.id === me || r.id === 'me2' ? 'me' : ''}"><td>${r.pos}</td><td>${esc(r.name)}<small>${esc(vehicle(r.veh).name)}</small></td><td>${M === 'derapata' ? pt(r.pts) : r.t ? `${r.est ? 'circa ' : ''}${r.t.toFixed(2).replace('.', ',')} s` : ''}</td><td>${M === 'derapata' ? '' : r.vmax ? Math.round(r.vmax * 3.78) + ' km/h' : ''}</td></tr>`
+                  `<tr class="${r.id === me || r.id === 'me2' ? 'me' : ''}"><td>${r.pos}</td><td>${esc(r.name)}<small>` +
+                  `${esc(vehicle(r.veh).name)}</small></td><td>` +
+                  (M === 'derapata' ? pt(r.pts) : r.t ? `${r.est ? 'circa ' : ''}${r.t.toFixed(2).replace('.', ',')} s` : '') +
+                  `</td><td>${M === 'derapata' ? '' : r.vmax ? Math.round(r.vmax * 3.78) + ' km/h' : ''}</td></tr>`
               )
               .join('')
           : rows
               .map(
                 r =>
-                  `<tr class="${r.id === me || r.id === 'me2' ? 'me' : ''}"><td>${r.pos}</td><td>${esc(r.name)}<small>${esc(vehicle(r.veh).name)}</small></td><td>${out || r.out ? (r.out ? 'fuori a ' + clock(r.out) : rows.filter(q => !q.out).length < 2 ? 'ultimo rimasto' : 'ancora in gara') : r.pos === 1 ? clock(r.t) : (r.est ? 'circa ' : '') + '+' + Math.max(0, r.t - lead).toFixed(2)}</td><td>${c ? '+' + (POINTS[r.pos - 1] || 0) : r.best ? clock(r.best) : ''}</td></tr>`
+                  `<tr class="${r.id === me || r.id === 'me2' ? 'me' : ''}"><td>${r.pos}</td><td>${esc(r.name)}<small>` +
+                  `${esc(vehicle(r.veh).name)}</small></td><td>` +
+                  (out || r.out
+                    ? r.out
+                      ? 'fuori a ' + clock(r.out)
+                      : rows.filter(q => !q.out).length < 2
+                        ? 'ultimo rimasto'
+                        : 'ancora in gara'
+                    : r.pos === 1
+                      ? clock(r.t)
+                      : (r.est ? 'circa ' : '') + '+' + Math.max(0, r.t - lead).toFixed(2)) +
+                  `</td><td>${c ? '+' + (POINTS[r.pos - 1] || 0) : r.best ? clock(r.best) : ''}</td></tr>`
               )
               .join('');
     let next = a.net.on ? (a.net.role === 'host' ? 'Torna alla stanza' : 'Aspetta nella stanza') : o.next || 'Ancora una';

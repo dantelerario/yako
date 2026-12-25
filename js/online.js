@@ -71,7 +71,10 @@ export function heistEnd(w) {
   sound.ui(win ? 'done' : 'late');
   my.menus.duel({
     title: w === 'G' ? 'Vincono le guardie' : 'Vincono i ladri',
-    text: `${my.heist.jail} ${my.heist.jail === 1 ? 'arresto' : 'arresti'} su ${my.heist.goalA}, ${my.heist.k} ${my.heist.k === 1 ? 'sacco' : 'sacchi'} su ${my.heist.goalB}. Premio ${yen(prize)}. Alla prossima partita i ruoli cambiano.`,
+    text:
+      `${my.heist.jail} ${my.heist.jail === 1 ? 'arresto' : 'arresti'} su ${my.heist.goalA}, ${my.heist.k} ` +
+      `${my.heist.k === 1 ? 'sacco' : 'sacchi'} su ${my.heist.goalB}. Premio ${yen(prize)}` +
+      `. Alla prossima partita i ruoli cambiano.`,
     next: net.role === 'host' ? 'Torna alla stanza' : 'Aspetta nella stanza',
     other: 'Esci'
   });

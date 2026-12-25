@@ -188,13 +188,17 @@ export function onOut(r) {
     if (n) w.v = n.v;
   }
 }
-// speronata riuscita
-export function knocked(r, me, how) {
-  my.hud.toast(
-    `${r.name} ${{ colpo: 'è fuori!', muro: 'contro il muro!', ostacolo: 'è fuori!', trappola: 'nella trappola!', vuoto: 'giù nel vuoto!' }[how]}`,
-    'cash'
-  );
-  me.v.gain(0.55, 'fuori');
+// un'auto è finita fuori combattimento. by: chi è stato, null se ha fatto tutto da sola
+const HOW = { colpo: 'è fuori!', muro: 'contro il muro!', ostacolo: 'è fuori!', trappola: 'nella trappola!', vuoto: 'giù nel vuoto!' };
+export function knocked(r, by, how) {
+  debris(r);
+  if (by) by.v.gain(0.55, 'fuori');
+  if (by && isMine(by)) cheer(r, by, how);
+  else rumour(r, by, how);
+}
+// festa, rallentatore e premi: solo per chi guida su questo schermo
+function cheer(r, me, how) {
+  my.hud.toast(`${r.name} ${HOW[how]}`, 'cash');
   reflex.feed(0.35);
   reflex.hit(my.views.length > 1 ? 0 : 0.6);
   sound.crash(14);
@@ -208,6 +212,27 @@ export function knocked(r, me, how) {
     save.yen += 60;
     my.hud.money(save.yen);
   }
+  if (!save.tips.ko) {
+    save.tips.ko = 1;
+    my.hud.say('Speronata', 'Chi finisce fuori ti ricarica il turbo e resta fermo qualche secondo.', 6000);
+  }
+}
+// se la sono vista fra loro: una riga di cronaca e un rumore che cala con la distanza, muto oltre i 60 metri
+const FAR = 60;
+function rumour(r, by, how) {
+  const k = 1 - near1(r.v.pos.x, r.v.pos.z) / FAR;
+  const text = !by
+    ? `${r.name} finisce nella sua trappola`
+    : how === 'trappola'
+      ? `${r.name} nella trappola di ${by.name}`
+      : `${by.name} butta fuori ${r.name}`;
+  my.hud.toast(text);
+  if (k <= 0) return;
+  sound.burst(0.3, 'lowpass', 1200, 0.8, 0.4 * k * k, 160);
+  sound.tone(92, 0.22, 0.4 * k * k, 'sine', 40);
+}
+// pezzi, fumo e scintille dove l'auto si è fermata
+function debris(r) {
   for (let i = 0; i < 26; i++)
     my.spray.emit(
       r.v.pos.x + (Math.random() - 0.5) * 2,
@@ -221,10 +246,6 @@ export function knocked(r, me, how) {
       i % 3 ? 0.4 : -1
     );
   my.fx.streaks.sparks(24, r.v.pos.x, r.v.gy + 0.4, r.v.pos.z, 0, 1, r.v.vel.x * 0.5, r.v.vel.z * 0.5, r.v.gy + 0.02, 1);
-  if (!save.tips.ko) {
-    save.tips.ko = 1;
-    my.hud.say('Speronata', 'Chi finisce fuori ti ricarica il turbo e resta fermo qualche secondo.', 6000);
-  }
 }
 // prova della scuola, e aiuti da mostrare in gara
 export function raceKit(dt, race) {
@@ -254,7 +275,12 @@ export function raceKit(dt, race) {
   G.won = e.medal === 3;
   my.menus.duel({
     title: e.medal ? N[e.medal] : 'Riprova',
-    text: `${L.name}: ${e.v === null ? 'prova non valida' : lessonShow(L, e.v)}. ${e.medal === 3 ? 'Meglio di così non si può.' : `Per ${e.medal === 2 ? 'l’oro' : e.medal === 1 ? 'l’argento' : 'il bronzo'}: ${lessonShow(L, g[2 - e.medal])}.`}${pay ? ` Premio ${yen(pay)}.` : ''}`,
+    text:
+      `${L.name}: ${e.v === null ? 'prova non valida' : lessonShow(L, e.v)}. ` +
+      (e.medal === 3
+        ? 'Meglio di così non si può.'
+        : `Per ${e.medal === 2 ? 'l’oro' : e.medal === 1 ? 'l’argento' : 'il bronzo'}: ${lessonShow(L, g[2 - e.medal])}.`) +
+      `${pay ? ` Premio ${yen(pay)}.` : ''}`,
     next: e.medal === 3 ? 'Torna a scuola' : 'Riprova',
     other: 'Torna a scuola'
   });

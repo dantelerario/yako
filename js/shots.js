@@ -6,7 +6,7 @@ import { alleys, roads, special } from './layout.js';
 import { Vehicle } from './player.js';
 import { save } from './save.js';
 import { G, my } from './state.js';
-import { loops } from './world.js';
+import { inCity, loops, terrain } from './world.js';
 
 // inquadrature dei menu
 const sb = (k, a, e) => {
@@ -58,7 +58,7 @@ export const SHOTS = [
       i = Math.round(0.105 * r.n) + Math.round(t * 1.5);
     return [[r.x[i], r.y[i] + 2.4, r.z[i]], [r.x[i + 30], r.y[i + 30] + 4, r.z[i + 30]], 62];
   },
-  t => [[1560 + t * 1.2, 34, 330 - t * 2], [1690, 22, 205], 52],
+  t => [[1606 + t * 0.9, 47, 286 - t * 0.7], [1642, 56, 205], 56],
   t => {
     const r = loops.jigoku,
       i = Math.round(0.3 * r.n) + Math.round(t * 1.5);
@@ -67,7 +67,14 @@ export const SHOTS = [
 ];
 const SHOT = 10;
 export const model = new Vehicle();
+const FLOOR = 1.4; // metri: la camera dei menu non scende mai più vicino di così al terreno
 export function menuCam(w, dt) {
+  compose(w, dt);
+  const c = w.cam.position,
+    y = (inCity(c.x, c.z, 3) ? 0 : terrain(c.x, c.z)) + FLOOR;
+  if (c.y < y) c.y = y;
+}
+function compose(w, dt) {
   my.shotT += dt;
   const cam = w.cam,
     cl = w.look;

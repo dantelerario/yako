@@ -78,6 +78,8 @@
     <link rel="modulepreload" href="js/law.js" />
     <link rel="modulepreload" href="js/layout.js" />
     <link rel="modulepreload" href="js/main.js" />
+    <link rel="modulepreload" href="js/diag.js" />
+    <link rel="modulepreload" href="js/nav.js" />
     <link rel="modulepreload" href="js/autopilot.js" />
     <link rel="modulepreload" href="js/cameras.js" />
     <link rel="modulepreload" href="js/cops.js" />
@@ -1353,6 +1355,12 @@
           ><label class="row"><span>Ammaccature</span><input type="checkbox" id="sBody" /></label>
           <p class="note" id="sFps"></p>
         </section>
+        <section id="diag">
+          <h3>Diagnostica</h3>
+          <p class="note">Gioca un minuto, torna qui e copia: sono i dati dell’ultimo minuto di guida. Non parte niente da solo.</p>
+          <pre id="dText" tabindex="-1"></pre>
+          <div class="acts"><button class="alt" id="dCopy">Copia</button><span class="note" id="dMsg" role="status"></span></div>
+        </section>
       </div>
     </section>
     <section class="scr pane" id="help" hidden>
@@ -1431,6 +1439,18 @@
             <dd>cambia stazione radio</dd>
             <dt><kbd>P</kbd> <kbd>O</kbd></dt>
             <dd>pausa, modalità foto</dd>
+          </dl>
+          <h3 style="margin-top: 22px">Gamepad</h3>
+          <dl class="kl">
+            <dt>Guida</dt>
+            <dd>levetta sinistra, <kbd>RT</kbd> gas, <kbd>LT</kbd> freno, <kbd>A</kbd> freno a mano, <kbd>X</kbd> o <kbd>RB</kbd> turbo</dd>
+            <dt>Altro</dt>
+            <dd><kbd>LB</kbd> marcia, <kbd>B</kbd> trappole e sfide, <kbd>Y</kbd> visuale, croce per riavvolgere, riflessi, radio e clacson</dd>
+            <dt>Menu</dt>
+            <dd>
+              croce, levetta o frecce della tastiera per spostarsi, <kbd>A</kbd> o <kbd>Invio</kbd> per confermare, <kbd>B</kbd> o <kbd>Esc</kbd> per
+              tornare indietro. <kbd>Start</kbd> apre e chiude la pausa, e nella scelta della gara dà il via
+            </dd>
           </dl>
         </section>
         <section class="k-only">
@@ -1684,7 +1704,7 @@
         color: var(--amber);
         font-size: 15px;
       }
-      #sLine {
+      #sText {
         font-size: 18px;
         line-height: 1.35;
       }
@@ -1720,6 +1740,16 @@
         text-shadow:
           0 0 5px #000,
           0 2px 14px #000;
+      }
+      /* ombra leggera dietro tempo e classifica: davanti alle insegne accese altrimenti spariscono */
+      .rh::before {
+        content: '';
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: min(430px, 60%);
+        height: 400px;
+        background: radial-gradient(farthest-side at 100% 0, rgba(6, 7, 12, 0.82), rgba(6, 7, 12, 0.56) 42%, transparent);
       }
       .rh .pos {
         position: absolute;
@@ -2122,7 +2152,7 @@
       <div id="toasts" role="status"></div>
       <div id="say">
         <p id="sWho"></p>
-        <p id="sLine"></p>
+        <p id="sText"></p>
       </div>
       <canvas class="box" id="map"></canvas><canvas class="box" id="dash"></canvas>
     </div>

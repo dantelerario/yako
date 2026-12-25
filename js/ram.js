@@ -15,7 +15,8 @@ export class Ram {
   }
   // mine: chi guida davvero su questo schermo
   start(race, save, mine) {
-    this.race = ['gara', 'campionato', 'inseguimento', 'furia', 'streetx'].includes(race.mode) || race.o.lesson?.k === 'ko' ? race : null; // nei duelli e nelle prove a punti conta solo la guida
+    // nei duelli e nelle prove a punti conta solo la guida
+    this.race = ['gara', 'campionato', 'inseguimento', 'furia', 'streetx'].includes(race.mode) || race.o.lesson?.k === 'ko' ? race : null;
     this.mine = mine;
     this.k = gift.pugno(save);
     this.fury = race.mode === 'furia';
@@ -69,7 +70,9 @@ export class Ram {
     if (r.isAI) {
       if (by && R.time - by.t < 1.5 && by.pw > 2.4 && k > (this.fury ? 5 : 6.2)) return this.out(r, by.r, kind === 'wall' ? 'muro' : 'ostacolo');
       const T = this.trap;
-      if (T && R.time - T.t < 3.2 && ['mover', 'boom', 'lava'].includes(kind) && k > 3 && this.live(T.r)) return this.out(r, T.r, 'trappola');
+      if (!T || R.time - T.t > 3.2 || !['mover', 'boom', 'lava'].includes(kind) || k <= 3) return;
+      if (T.r === r) return this.out(r, null, 'trappola'); // nella propria trappola: resta fuori, ma il punto non è di nessuno
+      if (this.live(T.r)) return this.out(r, T.r, 'trappola');
     } else if (this.fury && this.mine(r) && k > 3) this.hurt(r, (k - 2.4) * 1.9, null);
   }
   fell(r) {
@@ -99,10 +102,11 @@ export class Ram {
     v.air = Math.max(v.air, 0.06);
     v.dmg = (v.dmg || [0, 0, 0, 0]).map(q => Math.min(1, q + 0.45));
   }
+  // me: chi l'ha buttato fuori, o null se ha fatto tutto da solo
   out(r, me, how) {
     this.spin(r, me);
     r.safe = this.race.time + (this.fury ? 5 : 11);
-    me.kos++;
+    if (me) me.kos++;
     this.cb.out?.(r, me, how);
   }
   // ogni fotogramma: chi è fuori combattimento torna in pista

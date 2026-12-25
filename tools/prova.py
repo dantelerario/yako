@@ -50,10 +50,10 @@ def pagina(b, url, w=640, h=360, prova=True, script='', **kw):
 PISTE = "()=>YAKO.api.CUPS.find(c=>c.id==='notte').tracks"
 # una gara intera col giocatore guidato dal computer a bravura fissa ('media'): cambia solo il livello dei rivali
 GARA = '''async([t,diff,seed,num,veh,traps])=>{const Y=YAKO;Y.save.car=veh;if(!Y.save.own.includes(veh))Y.save.own.push(veh);Y.startRace({mode:'gara',track:t,rev:false,laps:0,diff,num,split:false,seed,traps});await new Promise(r=>setTimeout(r,40));
-const R=Y.G.race,me=R.racers.find(r=>r.v===Y.player),d=R.o.diff;if(num>1)R.o.diff='media';me.ai=R.brain(me,me.k);R.o.diff=d;me.kind='ai';let cadute=0,mie=0,altrui=0,finti=0,ingorgo=0,n=0,att=[];
-const f=R.cb.fall;R.cb.fall=r=>{cadute++;f(r)};const o=Y.ram.cb.out;Y.ram.cb.out=(r,by,h)=>{if(by===me)mie++;else{altrui++;att.push([n,Y.reflex.cut,Y.reflex.on])}o(r,by,h);if(by!==me&&!Y.reflex.on&&Y.reflex.cut>att[att.length-1][1])finti++};
+const R=Y.G.race,me=R.racers.find(r=>r.v===Y.player),d=R.o.diff;if(num>1)R.o.diff='media';me.ai=R.brain(me,me.k);R.o.diff=d;me.kind='ai';let cadute=0,mie=0,altrui=0,soli=0,finti=0,ingorgo=0,n=0,att=[];
+const f=R.cb.fall;R.cb.fall=r=>{cadute++;f(r)};const o=Y.ram.cb.out;Y.ram.cb.out=(r,by,h)=>{if(by===me)mie++;else{if(by)altrui++;else soli++;att.push([n,Y.reflex.cut,Y.reflex.on])}o(r,by,h);if(by!==me&&!Y.reflex.on&&Y.reflex.cut>att[att.length-1][1])finti++};
 while(!Y.G.over&&n<54000){Y.step(1/60);n++;if(R.time>6&&n%6===0){const S=R.racers.filter(r=>!r.out&&Math.abs(r.v.speed)<5);if(S.some(a=>S.filter(b=>Math.hypot(a.v.pos.x-b.v.pos.x,a.v.pos.z-b.v.pos.z)<18).length>=4))ingorgo+=0.1}}
-Y.ram.cb.out=o;return {t,diff,pos:me.pos,giro:me.best,cadute,mie,altrui,finti,ingorgo:+ingorgo.toFixed(1)}}'''
+Y.ram.cb.out=o;return {t,diff,pos:me.pos,giro:me.best,cadute,mie,altrui,soli,finti,ingorgo:+ingorgo.toFixed(1)}}'''
 
 def avvio(b, u):
     for nome, kw in (('computer', {}), ('telefono', dict(has_touch=True, is_mobile=True, device_scale_factor=2))):
@@ -85,7 +85,7 @@ def auto(b, u):
 
 def fuori(b, u, semi=2):
     g = pagina(b, u); W = [g.evaluate(GARA, [t, 'media', s, n, 'kuroi', True]) for t in ('denki', 'torii', 'kasumi', 'molo', 'luna', 'lanterne', 'fabbrica', 'tengu', 'jigoku') for n in (6, 8) for s in range(1, semi + 1)]
-    print(f"gare {len(W)}  fuori per gara: per mano del giocatore {st.mean(r['mie'] for r in W):.1f}, fra rivali {st.mean(r['altrui'] for r in W):.1f}  rallentamenti senza il giocatore {sum(r['finti'] for r in W)}  gare con ingorgo {sum(r['ingorgo'] > 0 for r in W)}")
+    print(f"gare {len(W)}  fuori per gara: per mano del giocatore {st.mean(r['mie'] for r in W):.1f}, fra rivali {st.mean(r['altrui'] for r in W):.1f}, da soli nella propria trappola {st.mean(r['soli'] for r in W):.1f}  rallentamenti senza il giocatore {sum(r['finti'] for r in W)}  gare con ingorgo {sum(r['ingorgo'] > 0 for r in W)}")
 
 def memoria(b, u):
     g = pagina(b, u, 320, 180)
@@ -105,6 +105,20 @@ def pad(b, u):
     def tocca(i): g.evaluate('i=>__t(i,true)', i); time.sleep(1.2); g.evaluate('i=>__t(i,false)', i); time.sleep(1)
     time.sleep(1); print('fuoco', qui()); g.keyboard.press('ArrowDown'); print('dopo freccia giù', qui()); tocca(13); print('dopo croce giù', qui())
     g.evaluate("document.querySelector('[data-to=race]').click()"); time.sleep(1); g.evaluate("document.getElementById('rGo').click()"); time.sleep(9); tocca(9); print('Start: pausa', pausa()); tocca(9); print('Start di nuovo: pausa', pausa(), '(deve essere False)')
+    # ogni schermata: la croce deve muovere la selezione, B deve tornare indietro
+    su = lambda: g.evaluate("[...document.querySelectorAll('.over,.scr')].filter(e=>!e.hidden).map(e=>e.id).pop()")
+    def colpo(i): g.evaluate('i=>__t(i,true)', i); time.sleep(.18); g.evaluate('i=>__t(i,false)', i); time.sleep(.25)
+    colpo(9); time.sleep(.8)
+    for b in ('bOpts', 'bCars', 'bDiary', 'bHelp'):
+        g.evaluate("b=>document.getElementById(b).click()", b); time.sleep(.3); s0 = su(); L = []
+        for i in (13, 13, 15, 13, 12, 14): colpo(i); L.append(qui())
+        colpo(1); print(s0, 'posizioni diverse', len(set(L)), 'poi B:', su(), '(deve essere pause)')
+    g.evaluate("document.getElementById('bQuit').click()"); time.sleep(1.5)
+    for k in ('race', 'carriera', 'online', 'city', 'cars', 'opts'):
+        g.evaluate("k=>document.querySelector('[data-to='+k+']').click()", k); time.sleep(.4); s0 = su(); L = []
+        for i in (13, 15, 13, 13, 14, 12): colpo(i); L.append(qui())
+        colpo(1); print(s0, 'posizioni diverse', len(set(L)), 'poi B:', su(), '(deve essere home)')
+    print('errori', g.errori)
 
 def telefono(b, u):
     os.makedirs(FOTO, exist_ok=True); g = pagina(b, u, 844, 390, has_touch=True, is_mobile=True, device_scale_factor=2); g.evaluate("()=>{YAKO.save.set.steer='leva';YAKO.save.tips.pads=9}")
@@ -112,7 +126,7 @@ def telefono(b, u):
         g.set_viewport_size({'width': w, 'height': h})
         for scena in ("YAKO.startCity('consegne')", "YAKO.startRace({mode:'gara',track:'denki',rev:false,laps:0,diff:'media',num:6,split:false,seed:5})"):
             g.evaluate('()=>{' + scena + '}'); time.sleep(.5); g.evaluate('()=>{for(let i=0;i<360;i++){YAKO.step(1/60);if(i%60==0)YAKO.draw(1/60)}}'); time.sleep(1.6); g.evaluate('YAKO.draw(1/60)'); k = 'citta' if 'City' in scena else 'gara'; g.screenshot(path=f'{FOTO}/tel_{w}_{k}.png')
-            print(w, h, k, g.evaluate('''()=>{const R=[...document.querySelectorAll('#touch button,#touch .leva,#hud .box,#hud>*')].filter(e=>e.offsetParent!==null&&getComputedStyle(e).opacity>0.05&&e.textContent.trim()&&e.getBoundingClientRect().width>4).map(e=>[e.id||e.className||e.dataset.press,e.getBoundingClientRect(),e]),o=[];for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){if(R[i][2].contains(R[j][2])||R[j][2].contains(R[i][2]))continue;const a=R[i][1],c=R[j][1],w=Math.min(a.right,c.right)-Math.max(a.left,c.left),h=Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top);if(w>6&&h>6)o.push([R[i][0],R[j][0],Math.round(w),Math.round(h)])}return o}'''))
+            print(w, h, k, g.evaluate('''()=>{const R=[...document.querySelectorAll('#touch button,#touch .leva,#hud .box,#hud>*')].filter(e=>e.offsetParent!==null&&getComputedStyle(e).opacity>0.05&&(e.textContent.trim()||e.tagName==='CANVAS')&&e.getBoundingClientRect().width>4).map(e=>[e.id||e.className||e.dataset.press,e.getBoundingClientRect(),e]),o=[];for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){if(R[i][2].contains(R[j][2])||R[j][2].contains(R[i][2]))continue;const a=R[i][1],c=R[j][1],w=Math.min(a.right,c.right)-Math.max(a.left,c.left),h=Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top);if(w>6&&h>6)o.push([R[i][0],R[j][0],Math.round(w),Math.round(h)])}return o}'''))
 
 if __name__ == '__main__':
     P = {f.__name__: f for f in (avvio, modi, difficolta, auto, fuori, memoria, terreno, menu, pad, telefono)}

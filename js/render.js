@@ -281,7 +281,7 @@ function paint(dt) {
     f = my.post.fin.uniforms;
   for (const w of my.views) {
     const cam = w.cam,
-      back = on && !G.paused && input.read(w.k, my.views.length > 1).back;
+      back = on && !G.paused && !my.nav?.open && input.read(w.k, my.views.length > 1).back;
     if (G.state === 'menu' || !w.v) menuCam(w, dt);
     else if (G.photo) my.photoMode.aim(w);
     else if (G.den) denCam(w, dt);

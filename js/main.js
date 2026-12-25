@@ -10,6 +10,7 @@ import { QUALITY, clamp } from './config.js';
 import { callBlock, crowd, ranOver, release, shiftOver } from './cops.js';
 import { fromHash } from './dare.js';
 import { atDen, leaveDen, openMap, travel } from './den.js';
+import { Diag } from './diag.js';
 import { Diary, NIGHTS } from './diary.js';
 import { knocked, raceKit } from './events.js';
 import { closePhoto, coverSpot, film, filmCam, openPhoto, photo, playReplay, stopReplay } from './film.js';
@@ -28,6 +29,7 @@ import { IdealLine } from './line.js';
 import { cleanSkin } from './livery.js';
 import { Menus } from './menus.js';
 import { Motes } from './motes.js';
+import { Nav } from './nav.js';
 import { MAX, cleanName, follow, pack } from './net.js';
 import { PHRASES, addMate, gone, heistEnd, heistMsg, hostStart, phrase } from './online.js';
 import { People } from './people.js';
@@ -107,14 +109,13 @@ async function boot(hot) {
     return fail('Questo browser non riesce ad aprire la grafica 3D (WebGL 2). Prova ad attivare l’accelerazione hardware o un altro browser.');
   }
   my.renderer.setPixelRatio(1);
+  my.diag = new Diag({ renderer: my.renderer, quality: () => qName, auto: () => save.set.q === 'auto', size: () => [my.sizeW, my.sizeH] });
   my.renderer.info.autoReset = false;
   if (TEST)
     my.renderer.debug.onShaderError = (gl, p, v, f) =>
       console.error('SHADER', gl.getProgramInfoLog(p), gl.getShaderInfoLog(v), gl.getShaderInfoLog(f));
   else my.renderer.debug.checkShaderErrors = false;
-  const ext = my.renderer.getContext().getExtension('WEBGL_debug_renderer_info'),
-    gpu = ext ? my.renderer.getContext().getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
-  G.weak = coarse || /swiftshader|llvmpipe|basic render/i.test(gpu);
+  G.weak = coarse || /swiftshader|llvmpipe|basic render/i.test(my.diag.gpu);
   qName = save.set.q === 'auto' ? autoQ() : save.set.q;
   if (!QUALITY[qName]) qName = 'medium';
   my.Q = QUALITY[qName];
@@ -176,6 +177,16 @@ async function boot(hot) {
   ready2();
   wire();
   my.menus = new Menus(api);
+  my.nav = new Nav({
+    input,
+    back: goBack,
+    start() {
+      const go = G.state === 'menu' && { race: 'rGo', lobby: 'lGo' }[my.menus.cur];
+      if (go) $(go).click();
+      else press('pause');
+    },
+    stick: (x, y) => G.photo && my.photoMode.turn(x, y)
+  });
   my.shell = new Shell({
     touch: () => G.touch,
     set: save.set,
@@ -309,6 +320,7 @@ async function boot(hot) {
       atDen,
       leaveDen,
       frame1: d => frame(my.last + d),
+      shots: SHOTS,
       title: i => {
         my.shot = i;
         my.shotT = 0;
@@ -409,7 +421,7 @@ function press(a, who = 0) {
       return;
     }
     if (G.den && !my.menus.over()) return leaveDen();
-    if (my.shoot) return;
+    if (my.shoot || !$('results').hidden) return;
     if (my.menus.over()) return my.menus.back();
     return pause(!G.paused);
   }
@@ -499,7 +511,7 @@ function press(a, who = 0) {
 }
 function wire() {
   input.on = press;
-  input.enabled = () => (G.state === 'race' || G.state === 'city') && !G.paused;
+  input.enabled = () => (G.state === 'race' || G.state === 'city') && !G.paused && !my.nav.root();
   $('bOut').onclick = release;
   input.bindOrbit($('view'));
   my.touch = new Touch($('touch'), input, save.set);
@@ -846,6 +858,7 @@ const api = {
     store();
   },
   info: () => `Ora ${QUALITY[qName].label.toLowerCase()}, circa ${Math.round(fps)} fotogrammi al secondo.`,
+  diag: () => my.diag.text(),
   songs: SONGS,
   paint: () => {},
   yen,
@@ -1265,6 +1278,7 @@ function frame(now) {
   const raw = now - my.last;
   my.last = now;
   if (document.hidden && !net.on) return;
+  my.nav.poll(now);
   const dt = clamp(raw / 1000, 0.001, 0.05);
   if (G.paused && !net.on) {
     if (G.den && !my.menus.over()) draw(dt);
@@ -1274,6 +1288,7 @@ function frame(now) {
   if (G.dirty > 0) G.dirty--;
   sim(dt);
   draw(dt);
+  if (G.state !== 'menu' && !G.paused && !my.nav.open) my.diag.add(raw);
   if (raw < 250) {
     perf.n++;
     perf.sum += raw;
@@ -1308,10 +1323,12 @@ function tune(ms) {
         perf.was = ms;
       }
       my.dyn = Math.max(0.55, my.dyn * (ms > 34 ? 0.78 : 0.89));
+      my.diag.cuts++;
       resize();
     } else if (save.set.q === 'auto' && lower && ++perf.bad > 2) {
       perf.bad = 0;
       perf.from = 0;
+      my.diag.cuts++;
       quality(lower);
       resize();
       my.traffic.populate(focusPos().x, focusPos().z);

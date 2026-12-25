@@ -135,6 +135,17 @@ export class Input {
       /* non supportata */
     }
   }
+  pads() {
+    try {
+      return [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected && p.axes.length >= 2);
+    } catch {
+      return []; // gamepad non consentito in questa cornice
+    }
+  }
+  // tasti già premuti di ogni gamepad: li condividono la guida e i menu, così lo stesso colpo non vale due volte
+  edge(g) {
+    return (this.pad[g.index || 0] ||= []);
+  }
   read(who = 0, duo = false) {
     this.duo = duo;
     const h = this.h,
@@ -157,14 +168,9 @@ export class Input {
             boost: !!h.boost || t.boost,
             back: !!h.back
           };
-    let g = null,
-      dz0 = 0;
-    try {
-      const l = [...(navigator.getGamepads?.() || [])].filter(p => p && p.connected && p.axes.length >= 2);
+    const l = this.pads(),
       g = !duo ? l[0] : l.length > 1 ? l[who] : who === 1 ? l[0] : null;
-    } catch {
-      /* gamepad non consentito in questa cornice */
-    }
+    let dz0 = 0;
     if (g) {
       const b = i => g.buttons[i]?.value || 0,
         x = g.axes[0],
@@ -176,7 +182,7 @@ export class Input {
       o.hand ||= b(0) > 0.5;
       o.boost ||= b(2) > 0.5 || b(5) > 0.5;
       o.back ||= b(11) > 0.5;
-      const P = (this.pad[who] ||= []);
+      const P = this.edge(g);
       if (!who && Math.abs(g.axes[2] || 0) > 0.2) {
         this.orbit.x -= g.axes[2] * 0.045;
         this.orbit.idle = 0;

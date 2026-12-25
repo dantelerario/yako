@@ -83,6 +83,8 @@ export const my = {
   tv: null,
   hud: null,
   menus: null,
+  nav: null,
+  diag: null,
   touch: null,
   shell: null,
   heist: null,
