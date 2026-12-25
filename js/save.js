@@ -16,8 +16,10 @@ export const CUPS = [
   { id: 'terra', name: 'Coppa delle Sei Terre', jp: '六境杯', tracks: ['tanada', 'shio', 'tengu', 'ryu', 'yuki', 'jigoku'] },
   { id: 'notte', name: 'Campionato completo', jp: '夜行杯', tracks: TRACKS.filter(t => !t.only).map(t => t.id) }
 ];
-const KEY = 'yako.v1';
-export const save = {
+export const KEY = 'yako.v1';
+// quello che ha in tasca chi gioca per la prima volta
+export const blank = () => ({
+  intro: 1, // 0 finché chi è nuovo non ha fatto o saltato la prima corsa
   yen: 0,
   done: 0,
   best: 0,
@@ -92,11 +94,12 @@ export const save = {
     full: true,
     tall: false
   }
-};
+});
+export const save = blank();
 if (coarse) save.set.diff = 'facile';
 export const merge = d => {
   if (!d || typeof d !== 'object') return;
-  for (const k of ['yen', 'done', 'best', 'paint', 'neon', 'duels', 'busts', 'fled', 'caught', 'fame', 'pot', 'esc'])
+  for (const k of ['yen', 'done', 'best', 'paint', 'neon', 'duels', 'busts', 'fled', 'caught', 'fame', 'pot', 'esc', 'intro'])
     if (Number.isFinite(d[k])) save[k] = d[k];
   for (const k of ['car', 'car2', 'name']) if (typeof d[k] === 'string') save[k] = d[k];
   for (const k of [
@@ -143,11 +146,16 @@ export const merge = d => {
   if (Array.isArray(d.own)) save.own = [...new Set([...save.own, ...d.own])];
 };
 try {
-  merge(JSON.parse(localStorage.getItem(KEY)));
+  const d = JSON.parse(localStorage.getItem(KEY));
+  if (d) merge(d);
+  else save.intro = 0;
 } catch {
   /* nessun salvataggio disponibile */
 }
+// fermo: si sta mettendo al suo posto un salvataggio preso da un file, e la pagina sta per ricaricarsi
+export const still = { on: false };
 export const store = () => {
+  if (still.on) return;
   if (G.state === 'city' && player.kind === save.car && player.dmg) save.dents[save.car] = player.dmg.map(v => Math.round(v * 100) / 100);
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
@@ -155,7 +163,8 @@ export const store = () => {
     /* spazio non disponibile */
   }
 };
-export const ghostKey = t => `yako.ghost.${t.d.id}${t.rev ? '~' : ''}`;
+export const GHOST = 'yako.ghost.';
+export const ghostKey = t => `${GHOST}${t.d.id}${t.rev ? '~' : ''}`;
 export const sigOf = id => cleanSig(save.mods[id]);
 export const skinOf = id => save.skins[id] || null;
 export const profile = () => ({

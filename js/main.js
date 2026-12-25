@@ -15,6 +15,7 @@ import { Diary, NIGHTS } from './diary.js';
 import { knocked, raceKit } from './events.js';
 import { closePhoto, coverSpot, film, filmCam, openPhoto, photo, playReplay, stopReplay } from './film.js';
 import { aside, lapLink, nextRace, openDare, startCup } from './finale.js';
+import { welcome } from './first.js';
 import { Fleet, Ghost } from './fleet.js';
 import { audio, earn, fail, goBack, hitFx, pause, quit, resize, setTouch, subtitle } from './flow.js';
 import { Flyers } from './flyers.js';
@@ -22,6 +23,7 @@ import { Beacon, Spray, buildSteam } from './fx.js';
 import { startLesson, startRace } from './grid.js';
 import { buildGround } from './ground.js';
 import { Hud, yen } from './hud.js';
+import { bind } from './keys.js';
 import { Land } from './land.js';
 import { RADARS, REDS } from './law.js';
 import { KOBAN, alleys, districtAt, nodes, roads, special } from './layout.js';
@@ -96,6 +98,7 @@ let splash;
 let carMat;
 let qName;
 let fps = 60;
+bind(save.set);
 player.up = save.up;
 player.setKind(save.car);
 let atlas = null;
@@ -222,6 +225,7 @@ async function boot(hot) {
   if (gift && openDare(gift)) history.replaceState(null, '', location.pathname + location.search);
   else if (/^[A-Z0-9]{4}$/.test(code)) my.menus.invite(code);
   else if (!G.touch) $('modes').querySelector('button').focus({ preventScroll: true });
+  if (!hot && !code && !save.intro) welcome();
   if (!TEST) requestAnimationFrame(frame);
   else
     self.YAKO = {
@@ -257,6 +261,7 @@ async function boot(hot) {
       startCity,
       api,
       menus: my.menus,
+      nav: my.nav,
       touch: my.touch,
       shell: my.shell,
       setTouch,
@@ -808,7 +813,7 @@ function sim(dt) {
   } else if (S === 'race' && G.replay) {
     my.tv?.update(G.race.time, my.spray, G.race);
   } else if (S === 'race' && tape.run) {
-    if (!tape.back(real, input.h.rew || input.h.rewP || my.touch.held === 'rewind')) {
+    if (!tape.back(real, input.h.rewind || input.h.rewP || my.touch.held === 'rewind')) {
       replay.trim(G.race.time);
       reflex.hit(0.35);
       my.acc = 0;
@@ -1100,7 +1105,7 @@ function ready2() {
     replay.hold = false;
     $('fmPlay').textContent = 'Ferma';
   };
-  $('frasi').innerHTML = PHRASES.map((p, i) => `<button data-i="${i}"><kbd class="k-only">${i + 1}</kbd>${p}</button>`).join('');
+  $('frasi').innerHTML = PHRASES.map((p, i) => `<button data-i="${i}"><kbd class="k-only" data-k="say${i}">${i + 1}</kbd>${p}</button>`).join('');
   $('frasi').onclick = e => {
     const b = e.target.closest('button');
     if (b) {

@@ -7,6 +7,7 @@ import { COST, TRAPS } from './traps.js';
 import { FURY } from './ram.js';
 import { ways } from './world.js';
 import { askInfo } from './missions.js';
+import { nameOf, say as named, used } from './keys.js';
 
 const $ = id => document.getElementById(id),
   css = h => '#' + h.toString(16).padStart(6, '0');
@@ -565,7 +566,7 @@ export class Hud {
   }
   say(who, line, ms = 6500) {
     $('sWho').textContent = who;
-    $('sText').textContent = line;
+    $('sText').textContent = named(line); // {act} diventa il tasto scelto
     const s = $('say');
     s.classList.add('show');
     clearTimeout(this.sT);
@@ -732,7 +733,7 @@ export class RaceHud {
         const D = TRAPS[a.p.kind];
         set(this.tK, D.jp);
         set(this.tN, no ? `${D.name}: serve mezzo turbo` : D.name);
-        set(this.tQ, w.k ? '.' : 'Q');
+        set(this.tQ, w.k ? '.' : nameOf('act', used.dev));
         this.tr.classList.toggle('no', no);
       }
       this.armed = !!a && !no;

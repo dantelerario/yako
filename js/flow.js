@@ -4,6 +4,7 @@ import { toggleAuto } from './autopilot.js';
 import { View } from './cameras.js';
 import { leaveDen } from './den.js';
 import { closePhoto, stopReplay } from './film.js';
+import { stopFirst } from './first.js';
 import { yen } from './hud.js';
 import { save, store } from './save.js';
 import { restoreSong } from './score.js';
@@ -159,6 +160,7 @@ export function clearRun() {
   tape.stop();
   reflex.start(save);
   school.stop();
+  stopFirst();
   my.ideal?.hide();
   replay.drop();
   my.clip?.stop();

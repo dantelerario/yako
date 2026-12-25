@@ -1,24 +1,8 @@
-// Tastiera e gamepad, più quello che arriva da touch.js, ricondotti a un unico stato.
+// Tastiera e gamepad, più quello che arriva da touch.js, ricondotti a un unico stato. Quale tasto fa cosa sta in keys.js.
 
-const HOLD = {
-  KeyW: 'up',
-  ArrowUp: 'up',
-  KeyS: 'down',
-  ArrowDown: 'down',
-  KeyA: 'left',
-  ArrowLeft: 'left',
-  KeyD: 'right',
-  ArrowRight: 'right',
-  Space: 'hand',
-  ShiftLeft: 'boost',
-  ShiftRight: 'boost',
-  KeyB: 'back',
-  KeyN: 'boost',
-  Enter: 'boost',
-  NumpadEnter: 'boost',
-  KeyZ: 'rew'
-};
-// due giocatori sulla stessa tastiera
+import { home, live, norm, now, used } from './keys.js';
+
+// due giocatori sulla stessa tastiera: sempre questi, qualunque tasto si scelga per giocare da soli
 const DUO = {
   KeyW: '0up',
   KeyS: '0down',
@@ -34,37 +18,7 @@ const DUO = {
   Enter: '1boost',
   NumpadEnter: '1boost'
 };
-const PRESS = {
-  KeyC: 'camera',
-  KeyH: 'horn',
-  KeyR: 'radio',
-  KeyT: 'auto',
-  KeyP: 'pause',
-  Escape: 'pause',
-  KeyM: 'map',
-  KeyJ: 'zoom',
-  KeyZ: 'rewind',
-  KeyG: 'slow',
-  KeyO: 'photo',
-  Digit1: 'say0',
-  Digit2: 'say1',
-  Digit3: 'say2',
-  Digit4: 'say3',
-  Digit5: 'say4',
-  Digit6: 'say5',
-  KeyI: 'hud',
-  KeyK: 'reset',
-  KeyX: 'drop',
-  KeyL: 'lights',
-  KeyV: 'cine',
-  KeyE: 'shift',
-  KeyQ: 'act',
-  KeyF: 'act',
-  Backspace: 'reset2',
-  Comma: 'camera2',
-  Slash: 'shift2',
-  Period: 'act2'
-};
+const TWO = { Backspace: 'reset', Comma: 'camera', Slash: 'shift', Period: 'act' };
 
 export class Input {
   constructor() {
@@ -75,29 +29,31 @@ export class Input {
     this.auto = null;
     this.help = 0;
     this.onPad = () => {};
+    this.grab = null; // schermata dei tasti: chi aspetta il prossimo tasto se lo prende prima di tutti
     this.pad = [];
     this.orbit = { x: 0, y: 0, idle: 9 };
     addEventListener('keydown', e => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const a = HOLD[e.code],
-        p = PRESS[e.code],
-        d = DUO[e.code];
+      if (this.grab) return;
+      used.dev = 'k';
+      const c = norm(e.code),
+        B = this.duo ? home : live,
+        a = B.hold[c],
+        d = DUO[e.code],
+        two = this.duo && TWO[e.code],
+        p = e.code === 'Escape' ? 'pause' : two || B.press[c];
       if (!a && !p && !d) return;
       if (e.code.endsWith('Enter') && (this.enabled() !== true || e.target.closest?.('button'))) return;
       const ui = e.target.closest?.('input,select,button');
-      if (ui && this.enabled() !== true) {
-        if (e.code !== 'Escape') return;
-      }
+      // con una finestra aperta le lettere sono sue; Esc torna sempre indietro, e il tasto che apre la pausa la chiude anche
+      if (ui && this.enabled() !== true && e.code !== 'Escape' && !(p === 'pause' && ui.closest('#pause'))) return;
       if (this.enabled() || p === 'pause') e.preventDefault();
       if (a) this.h[a] = true;
       if (d) this.h[d] = true;
-      if (p && !e.repeat) {
-        const two = p.endsWith('2');
-        this.on(two ? p.slice(0, -1) : p, two ? 1 : 0);
-      }
+      if (p && !e.repeat) this.on(p, two ? 1 : 0);
     });
     addEventListener('keyup', e => {
-      const a = HOLD[e.code],
+      const a = (this.duo ? home : live).hold[norm(e.code)],
         d = DUO[e.code];
       if (a) this.h[a] = false;
       if (d) this.h[d] = false;
@@ -173,28 +129,31 @@ export class Input {
     let dz0 = 0;
     if (g) {
       const b = i => g.buttons[i]?.value || 0,
+        B = a => Math.max(0, ...now.p[a].map(b)),
         x = g.axes[0],
         dz = Math.abs(x) < 0.12 ? 0 : (x - Math.sign(x) * 0.12) / 0.88;
       dz0 = dz;
       if (dz) o.steer = -Math.sign(dz) * Math.pow(Math.abs(dz), 1.5);
-      o.throttle = Math.max(o.throttle, b(7));
-      o.brake = Math.max(o.brake, b(6));
-      o.hand ||= b(0) > 0.5;
-      o.boost ||= b(2) > 0.5 || b(5) > 0.5;
-      o.back ||= b(11) > 0.5;
+      o.throttle = Math.max(o.throttle, B('up'));
+      o.brake = Math.max(o.brake, B('down'));
+      o.hand ||= B('hand') > 0.5;
+      o.boost ||= B('boost') > 0.5;
+      o.back ||= B('back') > 0.5;
       const P = this.edge(g);
       if (!who && Math.abs(g.axes[2] || 0) > 0.2) {
         this.orbit.x -= g.axes[2] * 0.045;
         this.orbit.idle = 0;
       }
-      if (Math.abs(x) > 0.3 || g.buttons.some(q => q.pressed)) this.onPad();
-      const map = { 3: 'camera', 1: 'act', 4: 'shift', 9: 'pause', 8: 'reset', 12: 'radio', 13: 'horn', 14: 'rewind', 15: 'slow' };
-      for (const k in map) {
+      if (Math.abs(x) > 0.3 || g.buttons.some(q => q.pressed)) {
+        used.dev = 'p';
+        this.onPad();
+      }
+      for (const k in live.pad) {
         const on = b(k) > 0.5;
-        if (on && !P[k]) this.on(map[k], who);
+        if (on && !P[k]) this.on(live.pad[k], who);
         P[k] = on;
       }
-      this.h.rewP = !who && b(14) > 0.5;
+      this.h.rewP = !who && B('rewind') > 0.5;
     }
     // sul telefono il gas può andare da solo: resta a chi guida il freno, e prima del via i giri del motore
     if (this.auto && !duo) {

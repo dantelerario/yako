@@ -1,5 +1,6 @@
 // Fine gara: manche, premi, carriera, sfide via link, gara successiva.
 
+import { keep } from './backup.js';
 import { RANK } from './driver.js';
 import { link as dareLink } from './dare.js';
 import { quit, toLobby } from './flow.js';
@@ -118,6 +119,7 @@ export function finishRace(rows) {
     for (const r of rows) G.champ.pts.set(r.id, (G.champ.pts.get(r.id) || 0) + (POINTS[r.pos - 1] || 0));
   }
   store();
+  keep(); // c'è qualcosa da perdere: si chiede al browser di non buttarlo via
   my.menus.results(rows, {
     ...extra,
     prize: prize + (extra.more || 0),

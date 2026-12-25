@@ -38,6 +38,8 @@ Corse arcade in 3D, da vedere anche dall'alto come nei giochi degli anni '90, fr
 - **Auto solide**: gli urti sono controllati 120 volte al secondo fra tutte le auto, e il traffico agli incroci si dà la precedenza
 - **Guida** con aiuti regolabili, aderenza calcolata per asse, trasferimento di carico, sospensioni, trazione anteriore, posteriore o integrale
 - **Fatto anche per il telefono**: comandi per i pollici, schermo intero, installabile sulla schermata Home e giocabile senza rete
+- **Prima corsa guidata** di un minuto per chi comincia, e **tasti a scelta** per tastiera e gamepad
+- **Salvataggi in un file**, da portare su un altro dispositivo
 - Otto brani synth originali fra radio e gare: quelli da corsa cambiano con la pista e reagiscono a turbo, ultimo giro, ultimo posto e polizia
 
 ## Giocare online
@@ -47,6 +49,8 @@ Chi apre la stanza riceve un codice e un link da mandare agli altri, sceglie pis
 I browser si collegano direttamente fra loro (WebRTC). Per trovarsi usano il server pubblico gratuito di [PeerJS](https://peerjs.com). Su alcune reti aziendali o molto chiuse il collegamento può non riuscire.
 
 ## Comandi
+
+Questi sono i tasti di partenza: si cambiano tutti da Comandi, Cambia i tasti.
 
 | Tasto | Azione |
 | --- | --- |
@@ -107,6 +111,9 @@ npx serve .
 | `js/cops.js`, `js/den.js`, `js/film.js`, `js/online.js` | polizia vista da chi guida; covi e viaggi; foto, copertine e replay; partite in rete |
 | `js/cameras.js`, `js/shots.js`, `js/render.js` | visuali di guida, inquadrature dei menu, disegno di un fotogramma |
 | `js/menus.js`, `js/hud.js`, `js/input.js`, `js/nav.js` | menu, garage e stanza online, quadro strumenti, comandi, menu con frecce e gamepad |
+| `js/keys.js`, `js/keyview.js` | che cosa fa ogni tasto e come si chiama; schermata per sceglierli |
+| `js/first.js` | la prima corsa guidata |
+| `js/backup.js` | salvataggi in un file: esporta, importa, controllo di ogni campo |
 | `js/diag.js` | diagnostica: fotogrammi, risoluzione, triangoli dell'ultimo minuto |
 | `js/touch.js`, `js/shell.js`, `css/phone.css` | comandi a sfioramento, schermo intero e installazione, aspetto sul telefono |
 | `css/motion.css` | animazioni di menu, conto alla rovescia, posizione e cambi di scena |

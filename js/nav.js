@@ -19,7 +19,7 @@ export class Nav {
       'keydown',
       e => {
         const d = KEYS[e.code];
-        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.ctrlKey || e.metaKey || e.altKey || this.o.input.grab) return;
         const root = this.root();
         if (!root) return;
         const at = document.activeElement;
@@ -154,12 +154,25 @@ export class Nav {
     if (at.tagName === 'SELECT') this.tweak(at, 1);
     else if (at.type !== 'range' && !text(at)) at.click();
   }
+  // si sta scegliendo un tasto: il primo pulsante premuto va a chi lo aspetta, non ai menu
+  hunt() {
+    for (const g of this.o.input.pads()) {
+      const P = this.o.input.edge(g);
+      for (let i = 0; i < g.buttons.length; i++) {
+        const on = g.buttons[i].value > 0.5,
+          hit = on && !P[i];
+        P[i] = on;
+        if (hit) return this.o.input.grab?.(i);
+      }
+    }
+  }
   // a ogni fotogramma, anche in pausa. t: millisecondi
   poll(t) {
     const root = this.root(),
       was = this.open;
     this.open = !!root;
     if (!root) return;
+    if (this.o.input.grab) return this.hunt();
     const nav = document.documentElement.classList.contains('nav');
     if (nav && (!root.contains(document.activeElement) || !seen(document.activeElement))) {
       const e = this.now(root) || this.first(root);

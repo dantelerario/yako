@@ -6,6 +6,7 @@ import { clamp, rng } from './config.js';
 import { bolted, coach, count, isMine, onChain, onFinish, onLap, onLaunch, onOut, onTrap, tip, toast } from './events.js';
 import { gift } from './fame.js';
 import { onEnd } from './finale.js';
+import { beginFirst, firstGrid } from './first.js';
 import { audio, clearRun, flip, hitFx, kit, pads, setViews } from './flow.js';
 import { RaceHud } from './hud.js';
 import { randomSkin } from './livery.js';
@@ -68,28 +69,31 @@ export function startRace(c) {
         kind: 'human'
       });
     const boss = c.mode === 'duello' && BOSSES[c.track];
-    if (c.lesson) Object.assign(me[0], { veh: c.lesson.veh, sig: '0000000', skin: null, paint: 0xe8e6df });
+    const first = c.lesson?.k === 'prima';
+    if (c.lesson && !first) Object.assign(me[0], { veh: c.lesson.veh, sig: '0000000', skin: null, paint: 0xe8e6df });
     const rivalN = c.career !== undefined && c.mode !== 'duello' ? my.diary.night : null;
-    const ai = c.lesson
-      ? school.grid(c.lesson)
-      : c.mode === 'cronometro'
-        ? []
-        : boss
-          ? [
-              {
-                name: boss[0],
-                veh: boss[1],
-                paint: boss[2],
-                level: boss[3] * (c.diff === 'facile' ? 1.09 : 1),
-                neon: 0xff3b2a,
-                sig: '2213023',
-                kind: 'ai',
-                id: 'ai0'
-              }
-            ]
-          : G.champ
-            ? G.champ.rivals
-            : rivals(Math.max(0, c.num - me.length), [], R, c.diff);
+    const ai = first
+      ? firstGrid()
+      : c.lesson
+        ? school.grid(c.lesson)
+        : c.mode === 'cronometro'
+          ? []
+          : boss
+            ? [
+                {
+                  name: boss[0],
+                  veh: boss[1],
+                  paint: boss[2],
+                  level: boss[3] * (c.diff === 'facile' ? 1.09 : 1),
+                  neon: 0xff3b2a,
+                  sig: '2213023',
+                  kind: 'ai',
+                  id: 'ai0'
+                }
+              ]
+            : G.champ
+              ? G.champ.rivals
+              : rivals(Math.max(0, c.num - me.length), [], R, c.diff);
     if (rivalN && ai.length) {
       const q = ai.findIndex(a => a.name === rivalN.who);
       if (q > 0) ai[q].name = 'Il cugino di ' + ai[q].name;
@@ -188,7 +192,10 @@ export function startRace(c) {
           r.v.pull = gift.scia(save);
           r.v.tough = gift.corazza(save);
         }
-      if (c.lesson) {
+      if (c.lesson?.k === 'prima') {
+        beginFirst(race, mine[0]);
+        $('hud').classList.add('test');
+      } else if (c.lesson) {
         school.start(race, c.lesson, mine[0]);
         $('hud').classList.add('test');
       }
@@ -214,24 +221,25 @@ export function startRace(c) {
       }
     }
     raceSong(c.track);
-    my.hud.say(
-      c.lesson ? c.lesson.name : T.d.name,
-      {
-        scuola: c.lesson && ((G.touch && c.lesson.tch) || c.lesson.how),
-        furia: 'Due minuti. Spingili contro i muri, nel traffico o nel vuoto: ogni rivale fuori ti ricarica il turbo.',
-        inseguimento: 'Chi è ultimo quando scade il tempo è fuori.',
-        cronometro: c.dare ? `${c.dare.name} ha girato in ${clock(c.dare.t)}. Il fantasma è il suo.` : 'Un giro, da solo, contro il tuo fantasma.',
-        derapata: 'Tieni la derapata: più dura, più vale. Contro il muro la perdi.',
-        accelerazione: G.touch
-          ? 'Destra e sinistra cambiano corsia. Tocca Marcia appena compare rossa.'
-          : 'Sinistra e destra cambiano corsia. Cambia marcia con E quando entri nel rosso.',
-        streetx: 'Niente turbo: contano solo staccate e traiettorie.',
-        duello: c.leg
-          ? 'Seconda manche: ora stai davanti tu. Seminala.'
-          : `Contro ${entries.find(e => e.id === 'ai0')?.name}. Prima manche: parti dietro, non farti staccare.`
-      }[c.mode] || T.d.sub,
-      5200
-    );
+    if (c.lesson?.k !== 'prima')
+      my.hud.say(
+        c.lesson ? c.lesson.name : T.d.name,
+        {
+          scuola: c.lesson && ((G.touch && c.lesson.tch) || c.lesson.how),
+          furia: 'Due minuti. Spingili contro i muri, nel traffico o nel vuoto: ogni rivale fuori ti ricarica il turbo.',
+          inseguimento: 'Chi è ultimo quando scade il tempo è fuori.',
+          cronometro: c.dare ? `${c.dare.name} ha girato in ${clock(c.dare.t)}. Il fantasma è il suo.` : 'Un giro, da solo, contro il tuo fantasma.',
+          derapata: 'Tieni la derapata: più dura, più vale. Contro il muro la perdi.',
+          accelerazione: G.touch
+            ? 'Destra e sinistra cambiano corsia. Tocca Marcia appena compare rossa.'
+            : 'Sinistra e destra cambiano corsia. Cambia marcia con {shift} quando entri nel rosso.',
+          streetx: 'Niente turbo: contano solo staccate e traiettorie.',
+          duello: c.leg
+            ? 'Seconda manche: ora stai davanti tu. Seminala.'
+            : `Contro ${entries.find(e => e.id === 'ai0')?.name}. Prima manche: parti dietro, non farti staccare.`
+        }[c.mode] || T.d.sub,
+        5200
+      );
     const had = save.tips.gara;
     tip(c.mode);
     if (had && tape.max && !c.lesson) tip('nastro');

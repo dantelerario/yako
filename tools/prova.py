@@ -18,6 +18,9 @@ Uso, dalla radice del repo:
   python3 tools/prova.py telefono    sovrapposizioni fra tasti e scritte su tre schermi
   python3 tools/prova.py online      tre giocatori in una stanza vera, su un server PeerJS locale
   python3 tools/prova.py musica      nodi audio vivi dopo 5 minuti di Cronometro in montagna, scelta dei brani (MINUTI=1 accorcia)
+  python3 tools/prova.py prima       la prima corsa guidata, su computer e telefono
+  python3 tools/prova.py tasti       cambiare i tasti, usarli in gara, rimetterli
+  python3 tools/prova.py salvataggi  esporta, importa, file rovinati
 Con __YAKO_TEST il ciclo di disegno è fermo: si avanza con YAKO.step(dt) e si disegna con YAKO.draw(dt).
 All'inizio di una scena la camera fa una carrellata: prima di una foto servono snap = true e tr = null.
 Il giocatore non è racers[0] (parte in fondo): si cerca con r.v === YAKO.player.
@@ -37,14 +40,14 @@ def servi():
     s = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Muto, directory=RADICE))
     threading.Thread(target=s.serve_forever, daemon=True).start(); return f'http://127.0.0.1:{s.server_port}/'
 
-def pagina(b, url, w=640, h=360, prova=True, script='', **kw):
+def pagina(b, url, w=640, h=360, prova=True, script='', nuovo=False, **kw):  # nuovo: chi apre il gioco per la prima volta
     c = b.new_context(viewport={'width': w, 'height': h}, service_workers='block', **kw)
     def rete(r):
         u = r.request.url; js = {'content-type': 'text/javascript', 'access-control-allow-origin': '*'}
         if 'three@' in u: return r.fulfill(path=f"{NM}/three/build/{u.split('/build/')[1]}", headers=js)
         if 'peerjs@' in u: return r.fulfill(path=f'{NM}/peerjs/dist/peerjs.min.js', headers=js)
         return r.abort()
-    c.route(lambda u: not u.startswith('http://127.0.0.1'), rete); c.add_init_script(('self.__YAKO_TEST=1;' if prova else '') + script)
+    c.route(lambda u: not u.startswith('http://127.0.0.1'), rete); c.add_init_script(('self.__YAKO_TEST=1;' if prova else '') + ('' if nuovo else "if(!localStorage.getItem('yako.v1'))localStorage.setItem('yako.v1','{\"intro\":1}');") + script)
     g = c.new_page(); g.errori = []
     g.on('pageerror', lambda e: g.errori.append(str(e))); g.on('console', lambda m: g.errori.append(m.text) if m.type == 'error' and 'ERR_' not in m.text else None)
     g.goto(url)
@@ -225,6 +228,30 @@ def musica(b, u, minuti=float(os.environ.get('MINUTI', 5))):
         if g.evaluate('YAKO.G.over'): g.evaluate(corsa, ['tengu', 'cronometro'])
     print('nodi vivi al massimo', top, '(devono restare sotto 450)  errori', g.errori)
 
+# ---- 9.7: prima corsa, tasti a scelta, salvataggi in un file
+def prima(b, u):
+    for nome, kw in (('computer', {}), ('telefono', dict(has_touch=True, is_mobile=True))):
+        g = pagina(b, u, 844, 390, nuovo=True, **kw); g.evaluate("()=>{if(YAKO.G.touch)YAKO.save.set.steer='leva';document.getElementById('eNext').click()}"); g.wait_for_function('YAKO.G.race'); time.sleep(.3)
+        print(nome, g.evaluate("""()=>{const Y=YAKO,R=Y.G.race,me=R.racers.find(r=>r.v===Y.player);me.ai=R.brain(me,me.k);me.kind='ai';const L=[];let say='',n=0;while(!Y.G.over&&n<9000){Y.step(1/60);n++;
+const D=[...document.getElementById('fDots').children].findIndex(e=>e.className==='on'),t=document.getElementById('fSay').textContent;if(t!==say){say=t;L.push(Math.round(R.time)+' s: '+t)}if(D===2)Y.player.boosting=true;if(D===3&&R.aim(me))L.push('trappola '+R.spring(me))}return [L,'fine a '+Math.round(R.time)+' s',document.getElementById('eTitle').textContent]}"""), 'errori', g.errori); g.close()
+    g = pagina(b, u, 844, 390); print('chi ha un salvataggio non la vede:', g.evaluate("()=>document.getElementById('results').hidden"))
+def tasti(b, u):
+    g = pagina(b, u, 1280, 720); g.evaluate("()=>YAKO.menus.show('keys')"); time.sleep(.5)
+    def cambia(a, i, key): g.click(f'#yList [data-dev="k"][data-a="{a}"][data-i="{i}"]'); g.keyboard.press(key); print('  ', key, '->', g.inner_text('#yMsg')); time.sleep(.3)
+    cambia('hand', 0, 'KeyV'); cambia('boost', 0, 'Space'); cambia('shift', 0, 'F5'); g.keyboard.press('Escape'); g.evaluate("()=>YAKO.startRace({mode:'gara',track:'denki',rev:false,laps:0,diff:'media',num:4,split:false,seed:5})"); g.wait_for_function('YAKO.G.race'); time.sleep(.3)
+    g.keyboard.down('KeyV'); print('V freno a mano', g.evaluate('YAKO.input.read(0).hand')); g.keyboard.up('KeyV'); g.keyboard.down('Space'); print('Spazio turbo', g.evaluate('YAKO.input.read(0).boost')); g.keyboard.up('Space')
+    g.reload(); g.wait_for_function('self.YAKO&&YAKO.G.state==="menu"'); print('dopo il ricarico', g.evaluate('YAKO.save.set.keys')); g.evaluate("()=>YAKO.menus.show('keys')"); time.sleep(.3); g.click('#yBase'); print('ripristinati', g.evaluate('YAKO.save.set.keys'), 'errori', g.errori)
+def salvataggi(b, u):
+    g = pagina(b, u, 1100, 720); os.makedirs(FOTO, exist_ok=True); g.evaluate("()=>{const S=YAKO.save;S.yen=123456;S.fame=24000;S.own.push('zero');S.car='zero';S.laps={'tengu~':{t:120.5,veh:'kuroi'}};S.career={n:3,v:[true,null,2]};S.set.keys={hand:['KeyV']};localStorage.setItem('yako.ghost.denki',JSON.stringify({t:40,veh:'zero',d:Array(400).fill(1.5)}));YAKO.api.store()}")
+    print('uguale dopo un giro completo', g.evaluate("async()=>{const B=await import('./js/backup.js'),a=JSON.parse(B.pack()),r=B.unpack(JSON.stringify(a));return JSON.stringify(Object.entries(a.save).sort())===JSON.stringify(Object.entries(r.save).sort())&&!!r.ghosts.denki}"))
+    print('file rovinati a caso, casi letti senza rompersi:', g.evaluate("""async()=>{const B=await import('./js/backup.js'),V=[null,1e99,-5,'<b>',[],{},[[[]]],true,{a:1},Array(500).fill('q'),{t:'x'}],a=JSON.parse(B.pack());let s=7,ok=0;const R=()=>(s=(s*16807)%2147483647)/2147483647,W=o=>{for(const k in o)if(R()<.25)o[k]=V[Math.floor(R()*V.length)];else if(o[k]&&typeof o[k]==='object')W(o[k])};
+for(let i=0;i<500;i++){const c=JSON.parse(JSON.stringify(a));W(c.save);const r=B.unpack(JSON.stringify(c));if(r.save.own.includes(r.save.car)&&Number.isFinite(r.save.yen)&&!JSON.stringify(r.save).includes('<'))ok++}return ok+' su 500'}"""))
+    g.evaluate("()=>YAKO.menus.show('opts')"); time.sleep(.4)
+    with g.expect_download() as d: g.click('#bkOut')
+    f = FOTO + '/salvataggio.json'; d.value.save_as(f); g.evaluate('()=>{YAKO.save.yen=5;YAKO.api.store()}'); g.set_input_files('#bkFile', f); time.sleep(.4); print(g.inner_text('#eSub'))
+    with g.expect_navigation(): g.click('#eNext')
+    g.wait_for_function('self.YAKO&&YAKO.G.state==="menu"'); print('dopo l’importazione', g.evaluate('[YAKO.save.yen,YAKO.save.car,YAKO.save.career.n]'), 'errori', g.errori)
+
 def telefono(b, u):
     os.makedirs(FOTO, exist_ok=True); g = pagina(b, u, 844, 390, has_touch=True, is_mobile=True, device_scale_factor=2); g.evaluate("()=>{YAKO.save.set.steer='leva';YAKO.save.tips.pads=9}")
     for w, h in ((844, 390), (667, 375), (390, 844)):
@@ -234,6 +261,6 @@ def telefono(b, u):
             print(w, h, k, g.evaluate('''()=>{const R=[...document.querySelectorAll('#touch button,#touch .leva,#hud .box,#hud>*')].filter(e=>e.offsetParent!==null&&getComputedStyle(e).opacity>0.05&&(e.textContent.trim()||e.tagName==='CANVAS')&&e.getBoundingClientRect().width>4).map(e=>[e.id||e.className||e.dataset.press,e.getBoundingClientRect(),e]),o=[];for(let i=0;i<R.length;i++)for(let j=i+1;j<R.length;j++){if(R[i][2].contains(R[j][2])||R[j][2].contains(R[i][2]))continue;const a=R[i][1],c=R[j][1],w=Math.min(a.right,c.right)-Math.max(a.left,c.left),h=Math.min(a.bottom,c.bottom)-Math.max(a.top,c.top);if(w>6&&h>6)o.push([R[i][0],R[j][0],Math.round(w),Math.round(h)])}return o}'''))
 
 if __name__ == '__main__':
-    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono, online, musica)}
+    P = {f.__name__: f for f in (avvio, modi, difficolta, stile, auto, fuori, memoria, terreno, menu, pad, telefono, online, musica, prima, tasti, salvataggi)}
     if len(sys.argv) < 2 or sys.argv[1] not in P: sys.exit(__doc__)
     with sync_playwright() as p: b = p.chromium.launch(executable_path=CHROME, args=ARGS); P[sys.argv[1]](b, servi()); b.close()

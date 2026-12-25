@@ -1,5 +1,6 @@
 // Quello che succede in gara e va raccontato a chi guida: trappole, giri, speronate, consigli.
 
+import { firstStep, firstTrap } from './first.js';
 import { pads } from './flow.js';
 import { yen } from './hud.js';
 import { clock } from './race.js';
@@ -18,6 +19,7 @@ const near1 = (x, z) => Math.min(...my.views.map(w => (w.v ? Math.hypot(w.v.pos.
 export function onTrap(p, by, t) {
   replay.trap(p.n, t);
   if (by) ram.trap = { r: by, t, s: p.s };
+  firstTrap(by);
   const D = TRAPS[p.kind],
     mine = by && isMine(by),
     d = near1(p.x, p.z);
@@ -65,17 +67,18 @@ export function bolted(s) {
 const TIPS = {
   nastro: [
     'Riavvolgi',
-    'Una curva sbagliata? Premi Z e la gara torna indietro: tienilo premuto per tornare di più. Con G, invece, il tempo rallenta per qualche secondo.',
+    'Una curva sbagliata? Premi {rewind} e la gara torna indietro: tienilo premuto per tornare di più. ' +
+      'Con {slow}, invece, il tempo rallenta per qualche secondo.',
     'Una curva sbagliata? 戻 riporta indietro la gara, tienilo premuto per tornare di più. 瞬 rallenta il tempo per qualche secondo.'
   ],
   strada: [
     'Fama',
-    'Derapate, sorpassi al pelo, salti: quello che fai di fila diventa una catena e dà fama. Portala in un covo per tenerla. Con M apri la mappa.',
+    'Derapate, sorpassi al pelo, salti: quello che fai di fila diventa una catena e dà fama. Portala in un covo per tenerla. Con {map} apri la mappa.',
     'Derapate, sorpassi al pelo, salti: quello che fai di fila diventa una catena e dà fama. Portala in un covo per tenerla. Tocca la mappa per aprirla.'
   ],
   gara: [
     'Turbo',
-    'Il turbo non torna più da solo: si carica in scia, derapando, guidando pulito e cambiando marcia nel rosso con E.',
+    'Il turbo non torna più da solo: si carica in scia, derapando, guidando pulito e cambiando marcia nel rosso con {shift}.',
     'L’anello del turbo si riempie in scia, derapando e guidando pulito. Se compare Marcia, toccalo subito.'
   ]
 };
@@ -97,7 +100,7 @@ export function coach() {
     el = $('touch');
   el.classList.remove('coach');
   clearTimeout(coach.t);
-  if (!G.touch || n > 1 || my.views.length > 1) return;
+  if (!G.touch || n > 1 || my.views.length > 1 || G.race?.o.lesson?.k === 'prima') return;
   save.tips.pads = n + 1;
   $('tTip1').textContent = { leva: 'Appoggia il pollice e scorri per sterzare', frecce: 'Destra e sinistra', tilt: 'Sterza inclinando il telefono' }[
     my.touch.kind
@@ -252,6 +255,7 @@ function debris(r) {
 // prova della scuola, e aiuti da mostrare in gara
 export function raceKit(dt, race) {
   if (!race.o.lesson || G.over) return;
+  if (race.o.lesson.k === 'prima') return firstStep(dt);
   const e = school.step(dt);
   my.hud.card(race.time < 0 ? { name: race.o.lesson.name, big: race.o.lesson.jp, goal: '' } : school.text());
   if (!e) return;

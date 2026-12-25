@@ -78,6 +78,10 @@
     <link rel="modulepreload" href="js/law.js" />
     <link rel="modulepreload" href="js/layout.js" />
     <link rel="modulepreload" href="js/main.js" />
+    <link rel="modulepreload" href="js/backup.js" />
+    <link rel="modulepreload" href="js/first.js" />
+    <link rel="modulepreload" href="js/keys.js" />
+    <link rel="modulepreload" href="js/keyview.js" />
     <link rel="modulepreload" href="js/score.js" />
     <link rel="modulepreload" href="js/songs.js" />
     <link rel="modulepreload" href="js/classes.js" />
@@ -1374,6 +1378,18 @@
           ><label class="row"><span>Ammaccature</span><input type="checkbox" id="sBody" /></label>
           <p class="note" id="sFps"></p>
         </section>
+        <section id="bk">
+          <h3>Salvataggi</h3>
+          <p class="note">
+            Progressi, garage, record e fantasmi stanno in questo browser. Con un file li porti su un altro dispositivo o li metti al sicuro.
+            <span id="bkSafe"></span>
+          </p>
+          <div class="acts">
+            <button class="alt" id="bkOut">Esporta</button><button class="alt" id="bkIn">Importa</button
+            ><input type="file" id="bkFile" accept=".json,application/json" hidden />
+          </div>
+          <p class="note" id="bkMsg" role="status"></p>
+        </section>
         <section id="diag">
           <h3>Diagnostica</h3>
           <p class="note">Gioca un minuto, torna qui e copia: sono i dati dell’ultimo minuto di guida. Non parte niente da solo.</p>
@@ -1382,11 +1398,27 @@
         </section>
       </div>
     </section>
+    <section class="scr pane" id="keys" hidden>
+      <header>
+        <button class="back" data-back>Indietro</button>
+        <h2>Tasti</h2>
+      </header>
+      <p class="note" id="yMsg" role="status"></p>
+      <div class="cols" id="yList"></div>
+      <p class="note gap">
+        In due sullo stesso PC la tastiera resta quella di partenza. <kbd>Esc</kbd> apre sempre la pausa, e nei menu valgono sempre frecce,
+        <kbd>Invio</kbd> e, sul gamepad, croce, <kbd>A</kbd> e <kbd>B</kbd>.
+      </p>
+      <div class="acts gap"><button class="alt" id="yBase">Rimetti i tasti di partenza</button></div>
+    </section>
     <section class="scr pane" id="help" hidden>
       <header>
         <button class="back" data-back>Indietro</button>
         <h2>Comandi</h2>
       </header>
+      <div class="acts gap">
+        <button class="alt" data-to="keys">Cambia i tasti</button><button class="alt" id="hFirst">Rifai la prima corsa</button>
+      </div>
       <div class="cols t-only">
         <section>
           <h3>In gara</h3>
@@ -1430,41 +1462,45 @@
         <section class="k-only">
           <h3>Guida</h3>
           <dl class="kl">
-            <dt><kbd>W A S D</kbd></dt>
-            <dd>guida, anche con le frecce</dd>
-            <dt><kbd>Spazio</kbd></dt>
+            <dt><kbd data-k="up left down right">W A S D</kbd></dt>
+            <dd>guida; di partenza vanno anche le frecce</dd>
+            <dt><kbd data-k="hand">Spazio</kbd></dt>
             <dd>freno a mano, per derapare: poi tieni gas e sterzo per restare di traverso</dd>
-            <dt><kbd>Shift</kbd> <kbd>N</kbd></dt>
-            <dd>turbo, anche con <kbd>Invio</kbd>: si carica in scia, derapando, guidando pulito e sulle pedane verdi</dd>
-            <dt><kbd>E</kbd></dt>
+            <dt><kbd data-k="boost">Shift</kbd></dt>
+            <dd>turbo: si carica in scia, derapando, guidando pulito e sulle pedane verdi</dd>
+            <dt><kbd data-k="shift">E</kbd></dt>
             <dd>cambia marcia: nel rosso è perfetta e carica il turbo, altrimenti ci pensa l’auto</dd>
-            <dt><kbd>Q</kbd></dt>
+            <dt><kbd data-k="act">Q</kbd></dt>
             <dd>
               in gara fa scattare le trappole, in giro libero lampeggia per sfidare un rivale, fa crollare le impalcature o compra l’auto in vendita
             </dd>
-            <dt><kbd>Z</kbd></dt>
+            <dt><kbd data-k="rewind">Z</kbd></dt>
             <dd>riavvolge la gara: tienilo premuto per tornare più indietro</dd>
-            <dt><kbd>G</kbd></dt>
+            <dt><kbd data-k="slow">G</kbd></dt>
             <dd>riflessi: il tempo rallenta per qualche secondo</dd>
-            <dt><kbd>C</kbd></dt>
+            <dt><kbd data-k="camera">C</kbd></dt>
             <dd>cambia visuale: dall’alto, inseguimento, larga, cofano, paraurti</dd>
-            <dt><kbd>B</kbd> <kbd>V</kbd></dt>
+            <dt><kbd data-k="back">B</kbd> <kbd data-k="cine">V</kbd></dt>
             <dd>guarda indietro, camera da film</dd>
-            <dt><kbd>K</kbd></dt>
+            <dt><kbd data-k="reset">K</kbd></dt>
             <dd>rimetti l’auto in pista</dd>
-            <dt><kbd>H</kbd> <kbd>L</kbd></dt>
+            <dt><kbd data-k="horn">H</kbd> <kbd data-k="lights">L</kbd></dt>
             <dd>clacson, fari</dd>
-            <dt><kbd>R</kbd></dt>
+            <dt><kbd data-k="radio">R</kbd></dt>
             <dd>cambia stazione radio</dd>
-            <dt><kbd>P</kbd> <kbd>O</kbd></dt>
+            <dt><kbd data-k="pause">P</kbd> <kbd data-k="photo">O</kbd></dt>
             <dd>pausa, modalità foto</dd>
           </dl>
           <h3 style="margin-top: 22px">Gamepad</h3>
           <dl class="kl">
             <dt>Guida</dt>
-            <dd>levetta sinistra, <kbd>RT</kbd> gas, <kbd>LT</kbd> freno, <kbd>A</kbd> freno a mano, <kbd>X</kbd> o <kbd>RB</kbd> turbo</dd>
+            <dd>levetta sinistra, <kbd data-p="up">RT</kbd> gas, <kbd data-p="down">LT</kbd> freno, <kbd data-p="hand">A</kbd> freno a mano,
+              <kbd data-p="boost">X</kbd> turbo</dd>
             <dt>Altro</dt>
-            <dd><kbd>LB</kbd> marcia, <kbd>B</kbd> trappole e sfide, <kbd>Y</kbd> visuale, croce per riavvolgere, riflessi, radio e clacson</dd>
+            <dd>
+              <kbd data-p="shift">LB</kbd> marcia, <kbd data-p="act">B</kbd> trappole e sfide, <kbd data-p="camera">Y</kbd> visuale,
+              <kbd data-p="rewind">Croce sinistra</kbd> riavvolge, <kbd data-p="slow">Croce destra</kbd> riflessi
+            </dd>
             <dt>Menu</dt>
             <dd>
               croce, levetta o frecce della tastiera per spostarsi, <kbd>A</kbd> o <kbd>Invio</kbd> per confermare, <kbd>B</kbd> o <kbd>Esc</kbd> per
@@ -1487,17 +1523,17 @@
           </dl>
           <h3 style="margin-top: 22px">In giro libero</h3>
           <dl class="kl">
-            <dt><kbd>T</kbd></dt>
+            <dt><kbd data-k="auto">T</kbd></dt>
             <dd>pilota automatico</dd>
-            <dt><kbd>X</kbd></dt>
+            <dt><kbd data-k="drop">X</kbd></dt>
             <dd>rinuncia al carico</dd>
-            <dt><kbd>M</kbd></dt>
+            <dt><kbd data-k="map">M</kbd></dt>
             <dd>mappa grande, con navigatore e viaggi fra i covi</dd>
-            <dt><kbd>J</kbd> <kbd>I</kbd></dt>
+            <dt><kbd data-k="zoom">J</kbd> <kbd data-k="hud">I</kbd></dt>
             <dd>zoom della mappa piccola, nascondi il quadro</dd>
           </dl>
           <h3 style="margin-top: 22px">Online</h3>
-          <p class="note">I tasti da <kbd>1</kbd> a <kbd>6</kbd> mandano una frase pronta a tutti.</p>
+          <p class="note">I tasti da <kbd data-k="say0">1</kbd> a <kbd data-k="say5">6</kbd> mandano una frase pronta a tutti.</p>
           <h3 style="margin-top: 22px">Polizia</h3>
           <p class="note">
             In città, se investi un passante arrivano le volanti. Per seminarle resta fuori dalla loro vista finché la barra si svuota. Se ti bloccano
@@ -2159,9 +2195,9 @@
         <b id="cPts"></b><em id="cMul"></em><span id="cWhat"></span><u><s id="cBar"></s></u>
       </div>
       <div id="kit" hidden>
-        <span id="kRew"><kbd>Z</kbd><b>戻</b><span id="kRewN"></span></span
+        <span id="kRew"><kbd data-k="rewind">Z</kbd><b>戻</b><span id="kRewN"></span></span
         ><span id="kRef"
-          ><kbd>G</kbd><b>瞬</b><i><u id="kRefB"></u></i
+          ><kbd data-k="slow">G</kbd><b>瞬</b><i><u id="kRefB"></u></i
         ></span>
       </div>
       <div id="tags"></div>
@@ -2223,6 +2259,12 @@
       </div>
       <p class="tip t1" id="tTip1"></p>
       <p class="tip t2" id="tTip2"></p>
+    </div>
+    <div id="first" hidden>
+      <ol id="fDots"></ol>
+      <p id="fSay" role="status"></p>
+      <i><b id="fBar"></b></i>
+      <button class="alt" id="fSkip">Salta</button>
     </div>
 
     <style>

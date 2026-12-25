@@ -2,6 +2,7 @@
 
 import { TALENTS, TROPHIES, STATS, SKILLS, points, spent, levelOf, rankOf, TOP } from './fame.js';
 import { NIGHTS, nightPay } from './diary.js';
+import { say } from './keys.js';
 import { LESSONS, goals, show } from './school.js';
 import { DARUMA, STARS } from './street.js';
 import { TRACKS } from './tracks.js';
@@ -172,7 +173,7 @@ export class Screens {
         g = goals(L);
       return (
         `<button data-a="prova" data-v="${L.id}"><span aria-hidden="true">${L.jp}</span><b>${L.name}</b><small>` +
-        `${G.touch && L.tch ? L.tch : L.how}</small><em class="m${m}">` +
+        `${G.touch && L.tch ? L.tch : say(L.how)}</small><em class="m${m}">` +
         (m ? `Medaglia ${m === 1 ? 'di' : 'd’'}${m === 1 ? ' ' : ''}${MED[m]}` : `Bronzo: ${show(L, g[2])}`) +
         `</em></button>`
       );

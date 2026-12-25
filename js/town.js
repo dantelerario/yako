@@ -102,7 +102,7 @@ export function startCity(mode, cfg) {
         'Centrale',
         G.touch
           ? 'Volante 1, sei in servizio. Stai addosso a chi scappa e tamponalo. Con Blocco chiudi la strada davanti a lui.'
-          : 'Volante 1, sei in servizio. Stai addosso a chi scappa e tamponalo. Con Q chiudi la strada davanti a lui.',
+          : 'Volante 1, sei in servizio. Stai addosso a chi scappa e tamponalo. Con {act} chiudi la strada davanti a lui.',
         9000
       );
     else if (!free && !save.done) my.hud.say('Centrale', 'Segui le frecce fino alla colonna di luce e rallenta per caricare.', 9000);
@@ -142,7 +142,7 @@ roam.cb = {
         'Rivali',
         G.touch
           ? 'Avvicinati e tocca Sfida: parte il duello. Chi sta dietro perde spirito, chi arriva a zero ha perso.'
-          : 'Avvicinati e premi Q per lampeggiare: parte il duello. Chi sta dietro perde spirito, chi arriva a zero ha perso.',
+          : 'Avvicinati e premi {act} per lampeggiare: parte il duello. Chi sta dietro perde spirito, chi arriva a zero ha perso.',
         9000
       );
     }

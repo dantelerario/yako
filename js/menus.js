@@ -11,12 +11,15 @@ import { furyMedal } from './ram.js';
 import { PARTS, KEYS, cleanSig, level, withPart, grade, COVERS } from './tuning.js';
 import { copyText } from './diag.js';
 import { LEVEL, LEVELS, RANK } from './driver.js';
+import { startFirst } from './first.js';
+import { showKeys, stopKeys, wireKeys } from './keyview.js';
+import { showBackup, wireBackup } from './backup.js';
 import { SPAN, missing, prepared, rate } from './classes.js';
 
 const $ = id => document.getElementById(id),
   css = c => '#' + (c >>> 0).toString(16).padStart(6, '0'),
   esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const SCR = ['carriera', 'profilo', 'atlas', 'home', 'pick', 'race', 'town', 'online', 'lobby', 'cars', 'opts', 'help'],
+const SCR = ['carriera', 'profilo', 'atlas', 'home', 'pick', 'race', 'town', 'online', 'lobby', 'cars', 'opts', 'help', 'keys'],
   NOTE = {
     gara: 'Da solo contro gli avversari del computer. Il premio dipende da posizione, pista e bravura dei rivali.',
     campionato: 'Più gare di fila, vince chi fa più punti.',
@@ -62,6 +65,10 @@ export class Menus {
       this.open(b.dataset.to);
     };
     for (const b of document.querySelectorAll('[data-back]')) b.onclick = () => this.back();
+    $('help').querySelector('[data-to]').onclick = e => this.open(e.currentTarget.dataset.to);
+    $('hFirst').onclick = () => startFirst();
+    wireKeys();
+    wireBackup();
     // scelta della gara
     $('rMode').innerHTML = Object.entries(MODES)
       .map(([k, n]) => `<button data-m="${k}">${n}</button>`)
@@ -506,6 +513,7 @@ export class Menus {
       menu = G.state === 'menu';
     for (const k of SCR) $(k).hidden = k !== id;
     $('pause').hidden = true;
+    stopKeys();
     this.cur = id;
     if (id === 'home') this.stack = [];
     if (id === 'race') {
@@ -522,6 +530,8 @@ export class Menus {
     else if (id === 'atlas') this.a.atlas.open();
     else if (id === 'town') this.town();
     else if (id === 'opts') this.opts();
+    else if (id === 'keys') showKeys();
+    else if (id === 'help') $('hFirst').hidden = this.a.net.on;
     else if (id === 'lobby') this.lobby();
     if (menu) {
       if (id !== 'cars') this.a.show(null);
@@ -532,6 +542,7 @@ export class Menus {
     $(id).scrollTop = 0;
   }
   hide() {
+    stopKeys();
     for (const k of SCR) $(k).hidden = true;
     this.cur = null;
     this.stack = [];
@@ -929,6 +940,7 @@ export class Menus {
     $('sQual').value = s.q;
     $('sTop').value = s.top;
     $('sFps').textContent = a.info();
+    showBackup();
     $('dText').textContent = a.diag();
     $('dMsg').textContent = '';
     for (const b of $('tKind').children) b.setAttribute('aria-pressed', b.dataset.w === (s.steer || 'leva'));

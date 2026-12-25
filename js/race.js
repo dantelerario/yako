@@ -121,7 +121,7 @@ export class Race {
     /* niente ostacoli mobili: qui conta solo la guida */ this.dist = drag ? T.d.dist : 0;
     this.fired = new Map();
     this.sprung = new Map(); // chi l'ha fatta scattare: 'me' se è chi gioca
-    this.trapsOn = o.traps !== false && TRAPPED.includes(o.mode) && T.traps.length > 0;
+    this.trapsOn = o.traps !== false && (TRAPPED.includes(o.mode) || o.lesson?.k === 'prima') && T.traps.length > 0;
     this.aiTrap = 0;
     // nelle derapate si va uno alla volta: gli avversari hanno già un punteggio da battere
     let ents = o.entries;
