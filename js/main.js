@@ -550,10 +550,14 @@ function wire() {
   addEventListener('keydown', e => {
     if (!coarse && /^(Key|Arrow)/.test(e.code) && !/INPUT|SELECT/.test(e.target.tagName)) setTouch(false);
   });
+  let cut = false; // era in una stanza quando la pagina è andata via
   addEventListener('pagehide', () => {
     store();
-    if (net.on) net.leave(true);
+    cut = net.on;
+    if (cut) net.leave(true);
   });
+  // tornando indietro col browser la pagina può riapparire com'era, ma senza collegamento: riaprendola ritrova il posto
+  addEventListener('pageshow', e => e.persisted && cut && location.reload());
   document.addEventListener('visibilitychange', () => {
     behind(document.hidden && net.on);
     if (document.hidden) {

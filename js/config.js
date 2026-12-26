@@ -256,8 +256,8 @@ export const DISTRICTS = {
 
 // Preimpostazioni grafiche
 // numero della pubblicazione: deve essere lo stesso di CACHE in sw.js
-export const BUILD = 18,
-  VER = '10';
+export const BUILD = 19,
+  VER = '10.1';
 export const QUALITY = {
   // sul telefono: meno riflessi e folla, pixel che si adattano da soli
   mini: {

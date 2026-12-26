@@ -12,34 +12,54 @@ export const RANK = { facile: 1, media: 2, dura: 2.5, difficile: 3 };
 
 // v velocità, g tenuta sfruttata, err imprecisione, cut scorciatoie, boost turbo, trap trappole
 export const SKILL = {
-  facile: { v: 0.862, g: 0.781, err: 0.97, cut: 0, boost: 0.25, trap: 0.05 },
-  media: { v: 0.915, g: 0.856, err: 0.6, cut: 0.15, boost: 0.6, trap: 0.16 },
-  dura: { v: 0.952, g: 0.893, err: 0.42, cut: 0.25, boost: 0.8, trap: 0.24 },
-  difficile: { v: 0.976, g: 0.924, err: 0.3, cut: 0.35, boost: 1, trap: 0.34 },
+  facile: { v: 0.855, g: 0.774, err: 0.97, cut: 0, boost: 0.25, trap: 0.05 },
+  media: { v: 0.913, g: 0.854, err: 0.6, cut: 0.15, boost: 0.6, trap: 0.16 },
+  dura: { v: 0.947, g: 0.888, err: 0.42, cut: 0.25, boost: 0.8, trap: 0.24 },
+  difficile: { v: 0.972, g: 0.92, err: 0.3, cut: 0.35, boost: 1, trap: 0.34 },
   prova: { v: 0.92, g: 0.86, err: 0.6, cut: 0.15, boost: 0.6, trap: 0.16 } // il pilota medio di tools/prova.py: non si tocca
 };
 
 // Il carattere. 1 vuol dire «come tutti», 0 «mai».
-//   v, g      quanto osa in rettilineo e in curva       err   sbavature: tiene male la linea e ogni tanto stacca tardi
+//   v, g      passo, e quanto osa in curva              err   sbavature: tiene male la linea e ogni tanto stacca tardi
 //   pass      voglia di sorpassare                      block si sposta davanti a chi arriva da dietro
 //   hold      non cede la traiettoria: chi c'è si sposti ram   cerca il contatto quando è affiancato
 //   tow       resta in scia e aspetta                   trap  uso delle trappole
 //   thin      più svelto dove la strada è stretta       fly   non alza il piede su salti e ponti
 //   slide     entra in curva col freno a mano           save  tiene il turbo da parte e poi lo usa tutto insieme
 //   clean     lascia spazio quando passa e quando segue
-const PLAIN = { v: 1, g: 1, err: 1, pass: 1, block: 0, hold: 0, ram: 0, tow: 0, trap: 1, thin: 0, fly: 0, slide: 0, save: 0, clean: 0, cut: 1 };
+//   wide      usa tutta la strada: entra largo, sfiora la corda, esce largo
+//   top       quanto spinge in rettilineo
+const PLAIN = {
+  v: 1,
+  g: 1,
+  err: 1,
+  pass: 1,
+  block: 0,
+  hold: 0,
+  ram: 0,
+  tow: 0,
+  trap: 1,
+  thin: 0,
+  fly: 0,
+  slide: 0,
+  save: 0,
+  clean: 0,
+  wide: 0,
+  top: 1,
+  cut: 1
+};
 export const STYLE = {
-  Goro: { v: 1.055, g: 0.94, err: 0.6, pass: 0.5, block: 1, trap: 0.4, cut: 0 },
-  Akane: { v: 0.985, g: 1.16, err: 0.1, pass: 1, trap: 0.3, clean: 1 },
-  Mika: { v: 1.0, g: 1.005, err: 2.1, pass: 2.2, trap: 1, cut: 2.2 },
-  Ryo: { v: 1.032, g: 1.01, err: 1, pass: 1.2, ram: 1, trap: 1.2 },
-  'Signora Kato': { v: 1.008, g: 0.985, err: 0.15, pass: 0.3, hold: 1, trap: 0.5, cut: 0 },
+  Goro: { v: 1.06, g: 0.94, err: 0.6, pass: 0.5, block: 1, trap: 0.4, cut: 0 },
+  Akane: { v: 1.02, top: 0.9, g: 1.24, err: 0.1, pass: 1, trap: 0.3, clean: 1, wide: 1 },
+  Mika: { v: 0.988, g: 0.995, err: 2.1, pass: 2.2, trap: 1, cut: 2.2 },
+  Ryo: { v: 1.07, g: 1.03, err: 1, pass: 1.2, ram: 1, trap: 1.2 },
+  'Signora Kato': { v: 0.997, g: 0.985, err: 0.15, pass: 0.3, hold: 1, trap: 0.5, cut: 0 },
   'Ispettore Oba': { v: 0.985, g: 0.99, err: 0.05, pass: 0.8, trap: 3, cut: 0, clean: 0.7 },
-  Nadia: { v: 0.985, g: 0.99, err: 0.12, pass: 0.9, thin: 1, trap: 0.7, clean: 0.6 },
+  Nadia: { v: 0.993, g: 0.995, err: 0.12, pass: 0.9, thin: 1, trap: 0.7, clean: 0.6 },
   Sora: { v: 0.995, g: 0.98, err: 0.6, pass: 1, fly: 1 },
-  'Tetsuo K.': { v: 1, g: 1.02, err: 0.6, pass: 1, slide: 1 },
+  'Tetsuo K.': { v: 1.008, g: 1.02, err: 0.6, pass: 1, slide: 1 },
   Hana: { v: 0.985, g: 0.99, err: 0.7, pass: 1, save: 1 },
-  Jiro: { v: 1.01, g: 1.0, err: 0.4, pass: 0.55, tow: 1, block: 0.7, trap: 0.8 },
+  Jiro: { v: 1.014, g: 1.0, err: 0.4, pass: 0.55, tow: 1, block: 0.7, trap: 0.8 },
   Yakō: { v: 1.01, g: 1.03, err: 0, pass: 1.3, trap: 1.4 }
 };
 export const styleOf = name => ({ ...PLAIN, ...(STYLE[String(name || '').replace('Il cugino di ', '')] || {}) });
@@ -92,7 +112,7 @@ function profile(T, S, sk, st) {
     grip = T.d.grip || 1,
     lat = S.g * sk.g * 0.96 * grip,
     brake = 14 * grip,
-    top = S.v * (st.save ? 1.34 : 1.22),
+    top = S.v * (st.save ? 1.34 : 1.22) * st.top,
     leap = leaps(T),
     p = new Float32Array(N);
   for (let q = 0; q < N; q++) {
@@ -128,6 +148,7 @@ export function makeBrain(R, r, k) {
     cut: L.cut * st.cut,
     trap: L.trap * st.trap
   };
+  if (T.land) sk.g = Math.min(sk.g, 0.96 / (sk.v * sk.v)); // sui monti un bordo può essere il vuoto: nessuno va oltre la tenuta
   const W = r.v.W || T.where(r.v.pos.x, r.v.pos.z, r.v.st);
   return {
     sk,
@@ -178,11 +199,18 @@ export function think(R, r, dt) {
   // dove stare: traiettoria ideale, più quello che impongono gli altri, più le proprie sbavature
   const C = crowd(R, r, W, sp),
     q0 = at(M, W.s + look),
-    room = M.w[q0] - 1.5;
+    wide = C.alone && M.w[q0] > 4.8 ? st.wide : 0,
+    room = M.w[q0] - 1.5 + wide * 0.35;
   A.bias += (C.want - A.bias) * Math.min(1, dt * (C.quick || 2.5));
   P.cap = Math.min(P.cap, C.cap);
+  if (C.jab) {
+    const i = at(M, W.s + 6 + sp * 0.16),
+      d = clamp(C.want + (R.track.off[i] || 0), 1.2 - M.w[i], M.w[i] - 1.2);
+    P.tx = M.x[i] + M.tz[i] * d;
+    P.tz = M.z[i] - M.tx[i] * d;
+  }
   const wob = Math.sin(R.time * 0.7 + A.wob) * 0.6 * A.sk.err;
-  let o = (C.at ?? T.off[q0] + A.bias + wob) + (A.late > 0 ? -Math.sign(M.k[q0]) * 1.1 : 0);
+  let o = (C.at ?? T.off[q0] * (1 + wide * 0.25) + A.bias + wob) + (A.late > 0 ? -Math.sign(M.k[q0]) * 1.1 : 0);
   // alla partenza ognuno tiene la sua corsia fino alla prima curva, poi scivola sulla linea
   const run = r.prog;
   if (run < A.turn + 90 && r.lap < 2) {
@@ -285,6 +313,8 @@ function crowd(R, r, W, sp) {
     early = R.time < 22 || r.prog < A.turn + 120,
     straight = Math.abs(M.k[at(M, W.s + 14)]) < 0.006,
     zip = funnel(R, W),
+    // si sperona dove c'è posto: nei tornanti e nelle strettoie una botta ferma tutti
+    fight = st.ram && !early && !R.calm && calmRoad(M, W),
     base = R.track.off[at(M, W.s + 8)] || 0,
     to = (d, m = 3.6) => clamp(d - base, -m, m); // scarto dalla traiettoria per stare a d metri dal centro
   A.charge = false;
@@ -292,6 +322,7 @@ function crowd(R, r, W, sp) {
   A.mood = ''; // cosa sta facendo rispetto agli altri: lo legge tools/prova.py
   let near = 1e9,
     behind = 1e9;
+  out.alone = true;
   for (const o of R.racers) {
     if (o === r || o.out) continue;
     const dx = o.v.pos.x - v.pos.x,
@@ -299,6 +330,7 @@ function crowd(R, r, W, sp) {
       f = dx * s + dz * c,
       l = dx * c - dz * s;
     if (f > 60 || f < -30 || Math.abs(o.v.y - v.y) > 4) continue;
+    if (f < 32 && f > -14) out.alone = false;
     const L = o.v.S.hl + v.S.hl,
       wide = o.v.S.hw + v.S.hw,
       gap = f - L,
@@ -308,7 +340,7 @@ function crowd(R, r, W, sp) {
     // davanti a una trappola aperta c'è un solo varco: si passa in fila, uno alla volta
     if (zip) {
       const e = M.closedDelta(o.s, W.s);
-      if (e > 0 && e < 18 && !(o.ko > 0)) out.cap = Math.min(out.cap, Math.max(his + (e - L - 1.4) * 1.1, zip > 15 ? 9 : e - L > 1.5 ? 6.5 : 2.5));
+      if (e > 0 && e < 24 && !(o.ko > 0)) out.cap = Math.min(out.cap, Math.max(his + (e - L - 3) * 0.9, zip > 15 ? 9 : e - L > 1.5 ? 6.5 : 4));
       continue;
     }
     if ((o.ko > 0 || his < 4) && R.time > 5) {
@@ -335,11 +367,11 @@ function crowd(R, r, W, sp) {
         A.towT = R.time;
         out.want = to(own); // in scia: si mette dietro e si fa tirare
         out.quick = 5;
-      } else if (st.ram && gap < 16 && !early && !R.calm && R.time > A.rest && (!o.isAI || R.time % 9 < 4)) {
+      } else if (fight && gap < 22 && R.time > A.rest && (!o.isAI || R.time % 9 < 6)) {
         A.mood = 'sperona';
         out.want = to(own + (l > 0 ? -0.5 : 0.5), 4.4); // punta lo spigolo posteriore
         out.quick = 5;
-        A.charge = gap < 12;
+        A.charge = gap < 18;
       } else if (f < reach && his < sp + 2 && !st.hold && (fits || st.pass > 1.5)) {
         A.side = sd;
         A.sideT = R.time;
@@ -355,7 +387,9 @@ function crowd(R, r, W, sp) {
     } else if (f < 0 && -f < behind) {
       behind = -f;
       const rush = sp - his < 4;
-      if (st.ram && !o.isAI && !early && !R.calm && -f < 24 && -f > L * 0.7 && R.time % 15 < 5) out.cap = Math.min(out.cap, his + 0.5); // ti aspetta
+      // ti aspetta: rallenta quanto basta a farsi raggiungere, poi si butta di lato
+      if (fight && -f < 26 && -f > L * 0.7 && R.time > A.rest && R.time % 15 < (o.isAI ? 3 : 8))
+        out.cap = Math.min(out.cap, Math.max(12, his - clamp((-f - L * 0.5) * 0.35, 1, 5)));
       if (st.block && !early && -f > L * 0.8 && -f < 30 && rush && Math.abs(M.k[at(M, W.s + 14)]) < 0.03 && !(out.want && near < 16)) {
         A.mood = 'blocca';
         const w = o.v.W,
@@ -365,21 +399,33 @@ function crowd(R, r, W, sp) {
       }
     }
     // affiancati
-    if (st.ram && Math.abs(f) < L + 0.4 && Math.abs(l) < wide + 0.25) A.rest = R.time + 1.6; // una botta, poi riprende fiato
-    if (Math.abs(f) < L * (st.ram ? 1.2 : 0.8) && Math.abs(l) < wide + (st.ram ? 4 : 2.6) && !early) {
-      if (st.ram && !R.calm && R.time > A.rest && (!o.isAI || Math.abs(l) < wide + 1.6)) {
+    if (st.ram && Math.abs(f) < L + 0.4 && Math.abs(l) < wide + 0.25) A.rest = R.time + 0.9; // una botta, poi riprende fiato
+    if (Math.abs(f) < L * (st.ram ? 1.2 : 0.8) && Math.abs(l) < wide + (st.ram ? 5 : 2.6) && !early) {
+      if (fight && R.time > A.rest && (!o.isAI || Math.abs(l) < wide + 1.6)) {
         A.mood = 'sperona';
-        out.want = to(own - Math.sign(l) * 0.6, 4.6);
-        out.quick = 7;
+        out.want = to(own - Math.sign(l) * 1.4, 5);
+        out.quick = 10;
+        out.jab = true; // sterzata secca, non una deviazione
       } else if (!st.hold && Math.abs(l) < wide + 0.5) out.want = clamp(A.bias - Math.sign(l) * 0.9, -3, 3);
     } else if (early && Math.abs(f) < L * 0.9 && Math.abs(l) < wide + 0.4) out.want = clamp(A.bias - Math.sign(l) * 0.7, -1.6, 1.6);
   }
   if (near > 40) A.side = 0;
   if (stops.length) around(M, W, v, stops, out);
-  if (st.hold && !early) out.want *= 0.15;
+  if (st.hold && !early) {
+    out.want = 0;
+    out.quick = 8;
+  }
   return out;
 }
 
+// niente curve strette né strettoie nei prossimi 24 metri
+function calmRoad(M, W) {
+  for (let e = 0; e <= 24; e += 6) {
+    const i = at(M, W.s + e);
+    if (Math.abs(M.k[i]) > 0.042 || M.w[i] < 4.2) return false;
+  }
+  return true;
+}
 // una trappola caduta da poco che stringe la strada qui davanti
 function funnel(R, W) {
   for (const [n, t] of R.fired) {

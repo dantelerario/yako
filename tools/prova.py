@@ -10,7 +10,8 @@ Uso, dalla radice del repo:
   (SEMI=2 davanti al comando dimezza le gare di difficolta)
   python3 tools/prova.py stile       il carattere di ogni rivale, misurato in gara
   python3 tools/prova.py auto        giro migliore di ogni mezzo su 10 piste, classi, effetto dell'officina
-  python3 tools/prova.py fuori       chi butta fuori chi, rallentamenti non dovuti, ingorghi
+  python3 tools/prova.py fuori       chi butta fuori chi, rallentamenti non dovuti, ingorghi (36 gare)
+  (per gli ingorghi 36 gare non bastano: SEMI=12 davanti al comando ne corre 216, in 10 minuti)
   python3 tools/prova.py memoria     24 gare di fila: le geometrie non devono crescere
   python3 tools/prova.py terreno     il terreno non deve coprire la strada
   python3 tools/prova.py menu        la camera del menu non deve finire sotto terra
@@ -20,7 +21,7 @@ Uso, dalla radice del repo:
   python3 tools/prova.py rientro     chi cade o ricarica rientra in gara; l'host se ne va e la stanza si riapre
   python3 tools/prova.py musica      nodi audio vivi dopo 5 minuti di Cronometro in montagna, scelta dei brani (MINUTI=1 accorcia)
   python3 tools/prova.py prima       la prima corsa guidata, su computer e telefono
-  python3 tools/prova.py tasti       cambiare i tasti, usarli in gara, rimetterli
+  python3 tools/prova.py tasti       cambiare i tasti, usarli in gara, rimetterli; il turbo tenuto al traguardo non salta la classifica
   python3 tools/prova.py salvataggi  esporta, importa, file rovinati
 Con __YAKO_TEST il ciclo di disegno è fermo: si avanza con YAKO.step(dt) e si disegna con YAKO.draw(dt).
 All'inizio di una scena la camera fa una carrellata: prima di una foto servono snap = true e tr = null.
@@ -143,7 +144,7 @@ Y.startRace({mode:'gara',track:t,rev:false,laps:0,diff:'difficile',num:1,split:f
     for e, t, c in ((1, 0, 0), (1, 1, 1), (2, 2, 2), (3, 3, 3)):
         up = {'engine': e, 'tyres': t, 'cell': c}; print('Kuroi con motore, gomme, cella', e, t, c, 'classe', g.evaluate("async u=>(await import('./js/classes.js')).rate('kuroi',u).cls", up), f"distacco {giro('kuroi', None, up):.1f}%")
 
-def fuori(b, u, semi=2):
+def fuori(b, u, semi=int(os.environ.get('SEMI', 2))):
     g = pagina(b, u); W = [g.evaluate(GARA, [t, 'media', s, n, 'kuroi', True]) for t in ('denki', 'torii', 'kasumi', 'molo', 'luna', 'lanterne', 'fabbrica', 'tengu', 'jigoku') for n in (6, 8) for s in range(1, semi + 1)]
     print(f"gare {len(W)}  fuori per gara: per mano del giocatore {st.mean(r['mie'] for r in W):.1f}, fra rivali {st.mean(r['altrui'] for r in W):.1f}, da soli nella propria trappola {st.mean(r['soli'] for r in W):.1f}  rallentamenti senza il giocatore {sum(r['finti'] for r in W)}  gare con ingorgo {sum(r['ingorgo'] > 0 for r in W)}, secondi in tutto {sum(r['ingorgo'] for r in W):.0f}")
 
@@ -264,6 +265,12 @@ def tasti(b, u):
     cambia('hand', 0, 'KeyV'); cambia('boost', 0, 'Space'); cambia('shift', 0, 'F5'); g.keyboard.press('Escape'); g.evaluate("()=>YAKO.startRace({mode:'gara',track:'denki',rev:false,laps:0,diff:'media',num:4,split:false,seed:5})"); g.wait_for_function('YAKO.G.race'); time.sleep(.3)
     g.keyboard.down('KeyV'); print('V freno a mano', g.evaluate('YAKO.input.read(0).hand')); g.keyboard.up('KeyV'); g.keyboard.down('Space'); print('Spazio turbo', g.evaluate('YAKO.input.read(0).boost')); g.keyboard.up('Space')
     g.reload(); g.wait_for_function('self.YAKO&&YAKO.G.state==="menu"'); print('dopo il ricarico', g.evaluate('YAKO.save.set.keys')); g.evaluate("()=>YAKO.menus.show('keys')"); time.sleep(.3); g.click('#yBase'); print('ripristinati', g.evaluate('YAKO.save.set.keys'), 'errori', g.errori)
+    for k in ('Enter', 'Space'):
+        h = pagina(b, u, 640, 360); h.evaluate("()=>YAKO.startRace({mode:'gara',track:'denki',rev:false,laps:1,diff:'facile',num:3,split:false,seed:3})"); h.wait_for_function('YAKO.G.state==="race"', timeout=60000)
+        h.evaluate('()=>{for(let i=0;i<300;i++)YAKO.step(1/60)}'); h.keyboard.down(k)
+        h.evaluate("()=>{const R=YAKO.G.race,r=R.racers.find(q=>q.v===YAKO.player);r.lap=R.laps;r.prog=R.track.len*R.laps;r.finish=R.time;for(let i=0;i<900&&document.getElementById('results').hidden;i++)YAKO.step(1/60)}"); time.sleep(1.5)
+        for _ in range(4): h.keyboard.down(k); time.sleep(.05)
+        h.keyboard.up(k); time.sleep(.5); print(k, 'tenuto al traguardo: classifica ancora aperta', h.evaluate("!document.getElementById('results').hidden"), 'errori', h.errori); h.close()
 def salvataggi(b, u):
     g = pagina(b, u, 1100, 720); os.makedirs(FOTO, exist_ok=True); g.evaluate("()=>{const S=YAKO.save;S.yen=123456;S.fame=24000;S.own.push('zero');S.car='zero';S.laps={'tengu~':{t:120.5,veh:'kuroi'}};S.career={n:3,v:[true,null,2]};S.set.keys={hand:['KeyV']};localStorage.setItem('yako.ghost.denki',JSON.stringify({t:40,veh:'zero',d:Array(400).fill(1.5)}));YAKO.api.store()}")
     print('uguale dopo un giro completo', g.evaluate("async()=>{const B=await import('./js/backup.js'),a=JSON.parse(B.pack()),r=B.unpack(JSON.stringify(a));return JSON.stringify(Object.entries(a.save).sort())===JSON.stringify(Object.entries(r.save).sort())&&!!r.ghosts.denki}"))

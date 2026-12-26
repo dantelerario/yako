@@ -7,7 +7,7 @@ import { wireCar } from './grid.js';
 import { WAIT, dropSeat, heir, lastSeat, pack } from './net.js';
 import { gone } from './online.js';
 import { profile } from './save.js';
-import { $, G, my, net, player } from './state.js';
+import { $, G, my, net, player, sound } from './state.js';
 
 const racer = id => G.race?.racers.find(r => r.id === id);
 const FIELDS = ['lap', 'prog', 's', 'lapAt', 'best', 'finish', 'out', 'pts', 'vmax', 'kos', 'wrecks'];
@@ -116,17 +116,23 @@ const box = (t, s) => {
 const shut = () => {
   trying = null;
   $('again').hidden = true;
+  sound.resume();
 };
 // ci ripensa: lascia il posto e torna al menu
 export function giveUp() {
   shut();
   net.leave();
+  dropSeat();
   leaveRoom();
 }
 export async function comeBack(last, why) {
   const me = (trying = { until: performance.now() + WAIT });
-  if (G.state !== 'menu') G.paused = true;
-  let missing = 0;
+  if (G.state !== 'menu') {
+    G.paused = true;
+    sound.suspend();
+  }
+  let missing = 0,
+    busy = 0;
   while (trying === me) {
     const left = Math.ceil((me.until - performance.now()) / 1000);
     if (left <= 0) break;
@@ -144,6 +150,8 @@ export async function comeBack(last, why) {
       // la stanza non c'è più: chi l'ha creata se n'è andato
       if (['noroom', 'version', 'full'].includes(e?.message)) missing += e.message === 'noroom' ? 1 : 9;
       if (missing > 3) break;
+      // il posto è occupato da un'altra scheda aperta: dopo un po' si entra come giocatore nuovo
+      if (e?.message === 'busy' && ++busy > 3) last = { ...last, key: undefined };
     }
     await new Promise(r => setTimeout(r, 1500));
   }

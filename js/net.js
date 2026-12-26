@@ -70,6 +70,7 @@ export class Net {
     this.key = null;
     this.seats = new Map();
     this.keys = new Map();
+    this.turn = 0; // cresce a ogni tentativo: quello che arriva da un tentativo lasciato perdere non conta più
   }
   get on() {
     return !!this.role;
@@ -116,21 +117,25 @@ export class Net {
 
   // want: il codice da prendere, quando si riapre una stanza. Se l'ha già preso un altro, l'errore è 'unavailable-id'
   async host(profile, set, want) {
+    const turn = ++this.turn;
     await this.load();
-    if (want) {
-      this.p = await this.peer(PRE + want);
-      this.code = want;
-    }
-    for (let k = 0; k < 4 && !this.code; k++) {
-      const code = Array.from({ length: 4 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
+    let p = want ? await this.peer(PRE + want) : null,
+      code = want;
+    for (let k = 0; k < 4 && !p; k++) {
+      code = Array.from({ length: 4 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join('');
       try {
-        this.p = await this.peer(PRE + code);
-        this.code = code;
+        p = await this.peer(PRE + code);
       } catch (e) {
         if (e.type !== 'unavailable-id') throw e;
       }
     }
-    if (!this.code) throw new Error('timeout');
+    if (!p) throw new Error('timeout');
+    if (turn !== this.turn) {
+      p.destroy();
+      throw new Error('stop');
+    }
+    this.p = p;
+    this.code = code;
     this.role = 'host';
     this.off = 0;
     this.me = 'p1';
@@ -166,16 +171,19 @@ export class Net {
     if (this.live === 'gara') for (const [id, c] of this.links) if (n - c.heard > STILL) this.cb.silent?.(id);
     if (n - (this.noted || 0) > 5000) this.note();
   }
-  // il posto di chi torna: quello lasciato da poco, oppure quello che risulta ancora occupato perché la caduta non si è ancora vista
+  // il posto di chi torna: quello lasciato da poco, oppure quello che risulta ancora occupato perché la caduta non si è ancora vista.
+  // false: di là c'è ancora qualcuno che parla, forse la stessa pagina che si sta chiudendo
   seat(key) {
     if (typeof key !== 'string' || key.length < 16) return null;
-    const s = this.seats.get(key);
-    if (s && performance.now() < s.until) {
+    const s = this.seats.get(key),
+      n = performance.now();
+    if (s && n < s.until && this.players.length < MAX) {
       this.seats.delete(key);
       this.players.push(this.unique({ id: s.id, ...s.prof }));
       return s.id;
     }
-    return [...this.keys].find(([id, k]) => k === key && this.links.has(id))?.[0] || null;
+    const old = [...this.keys].find(([id, k]) => k === key && this.links.has(id))?.[0];
+    return old ? n - this.links.get(old).heard > (this.live === 'gara' ? 1000 : 4000) && old : null;
   }
   incoming(c) {
     let id = null;
@@ -188,7 +196,13 @@ export class Net {
           c.send({ k: 'no', why: 'version' });
           return;
         }
-        if ((id = this.seat(m.key))) {
+        id = this.seat(m.key);
+        if (id === false) {
+          id = null;
+          c.send({ k: 'no', why: 'busy' });
+          return;
+        }
+        if (id) {
           const old = this.links.get(id);
           if (old) this.cb.silent?.(id); // la caduta non si era ancora vista: intanto guida il computer
           this.links.set(id, c);
@@ -285,9 +299,15 @@ export class Net {
 
   // key: la chiave di un posto già avuto. Ritorna true se l'arbitro l'ha riconosciuta
   async join(code, profile, key) {
+    const turn = ++this.turn;
     await this.load();
     code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    this.p = await this.peer();
+    const p = await this.peer();
+    if (turn !== this.turn) {
+      p.destroy();
+      throw new Error('stop');
+    }
+    this.p = p;
     this.code = code;
     return await new Promise((res, rej) => {
       const c = (this.c = this.p.connect(PRE + code, { reliable: false, serialization: 'json' })),
@@ -299,7 +319,7 @@ export class Net {
       this.p.on('error', e => (e.type === 'peer-unavailable' ? fail(new Error('noroom')) : this.role ? this.cb.warn?.(e) : fail(e)));
       c.on('open', () => c.send({ k: 'hi', v: VERSION, p: profile, key }));
       c.on('data', m => {
-        if (!m || typeof m !== 'object') return;
+        if (!m || typeof m !== 'object' || turn !== this.turn) return;
         this.heard = performance.now();
         if (m.k === 'no') return fail(new Error(m.why));
         if (m.k === 'ok') {
@@ -320,7 +340,7 @@ export class Net {
         if (s === 'failed') lost();
       });
     }).catch(e => {
-      this.leave(true);
+      if (turn === this.turn) this.leave(true);
       throw e;
     });
   }
@@ -397,6 +417,7 @@ export class Net {
   }
   // soft: non è una scelta (caduta, pagina ricaricata), quindi non si saluta e il posto resta da riprendere
   leave(soft) {
+    this.turn++;
     clearInterval(this.tm);
     const r = this.role;
     if (r) soft ? this.note() : dropSeat();

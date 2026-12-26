@@ -15,14 +15,25 @@ export class Nav {
     this.o = o;
     this.open = false; // una schermata è aperta: chi guida non riceve comandi
     this.mem = null;
+    this.hit = null; // dov'era la selezione quando è stato premuto Invio o Spazio
+    this.born = {}; // il tasto premuto per ultimo, e in quale schermata
+    this.since = 0; // da quando si vede la schermata di adesso
     addEventListener(
       'keydown',
       e => {
         const d = KEYS[e.code];
         if (e.ctrlKey || e.metaKey || e.altKey || this.o.input.grab) return;
         const root = this.root();
+        const at = document.activeElement,
+          press = /^(Space|Enter|NumpadEnter)$/.test(e.code);
+        if (press && !e.repeat) this.hit = at;
+        if (!e.repeat) this.born = { [e.code]: root };
         if (!root) return;
-        const at = document.activeElement;
+        // un tasto tenuto da quando si guidava (turbo, freno a mano) non sceglie niente nella schermata che si apre
+        if (press && at?.tagName === 'BUTTON' && (e.repeat || this.fresh(root))) {
+          this.hit = null;
+          return e.preventDefault();
+        }
         if (!d) {
           // la spunta si cambia anche con Invio, come con A
           if (e.code.endsWith('Enter') && at?.type === 'checkbox') at.click();
@@ -31,11 +42,21 @@ export class Nav {
         if (text(at) && root.contains(at) && STEP[d][0]) return;
         e.preventDefault();
         e.stopPropagation();
+        if (e.repeat && this.born[e.code] !== root) return; // le frecce tenute dalla corsa
         this.go(d, root);
       },
       { capture: true }
     );
+    addEventListener(
+      'keyup',
+      e => e.code === 'Space' && document.activeElement?.tagName === 'BUTTON' && this.hit !== document.activeElement && e.preventDefault(),
+      { capture: true }
+    );
     addEventListener('pointerdown', () => document.documentElement.classList.remove('nav'), { capture: true });
+  }
+  // la classifica e le sfide compaiono mentre si guida: per un attimo non ascoltano
+  fresh(root) {
+    return root.id === 'results' && performance.now() - this.since < 450;
   }
   // la schermata più in alto: prima le finestre, poi foto e replay, poi i menu
   root() {
@@ -148,6 +169,7 @@ export class Nav {
     return true;
   }
   ok(root) {
+    if (this.fresh(root)) return;
     const at = this.now(root);
     if (!at) return this.focus(this.first(root), root);
     if (at !== document.activeElement) this.focus(at, root);
@@ -170,6 +192,8 @@ export class Nav {
   poll(t) {
     const root = this.root(),
       was = this.open;
+    if (root !== this.seen) this.since = performance.now();
+    this.seen = root;
     this.open = !!root;
     if (!root) return;
     if (this.o.input.grab) return this.hunt();
